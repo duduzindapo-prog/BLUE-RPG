@@ -668,6 +668,11 @@ stock CreatePhoneInterface(playerid)
     PhoneWhats[playerid] = CreatePlayerTextDraw(playerid, 510.0, 335.0, "WHATSAPP");
     PhoneCall[playerid] = CreatePlayerTextDraw(playerid, 510.0, 360.0, "LIGACAO");
     PhoneClose[playerid] = CreatePlayerTextDraw(playerid, 590.0, 390.0, "FECHAR");
+    PlayerTextDrawTextSize(playerid, PhoneSpotify[playerid], 625.0, 303.0);
+    PlayerTextDrawTextSize(playerid, PhoneUber[playerid], 625.0, 328.0);
+    PlayerTextDrawTextSize(playerid, PhoneWhats[playerid], 625.0, 353.0);
+    PlayerTextDrawTextSize(playerid, PhoneCall[playerid], 625.0, 378.0);
+    PlayerTextDrawTextSize(playerid, PhoneClose[playerid], 630.0, 408.0);
     new PlayerText:items[5]; items[0]=PhoneSpotify[playerid]; items[1]=PhoneUber[playerid]; items[2]=PhoneWhats[playerid]; items[3]=PhoneCall[playerid]; items[4]=PhoneClose[playerid];
     for (new i=0; i<5; i++) { PlayerTextDrawFont(playerid, items[i], 2); PlayerTextDrawLetterSize(playerid, items[i], 0.22, 1.0); PlayerTextDrawColor(playerid, items[i], COLOR_WHITE); PlayerTextDrawSetSelectable(playerid, items[i], 1); }
     return 1;
