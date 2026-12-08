@@ -28,6 +28,7 @@ new Float:LastLocX[MAX_PLAYERS], Float:LastLocY[MAX_PLAYERS], Float:LastLocZ[MAX
 new bool:HasLastLoc[MAX_PLAYERS];
 new CityEntrancePickup, CityExitPickup;
 new JobActor, ShopActor;
+new ScooterPickup, ScooterVehicle;
 new JobBriefcasePickup[4], JobVehiclePickup[4];
 new bool:HasSavedPosition[MAX_PLAYERS];
 new Float:SavedX[MAX_PLAYERS], Float:SavedY[MAX_PLAYERS], Float:SavedZ[MAX_PLAYERS];
@@ -58,6 +59,7 @@ main()
 public OnGameModeInit()
 {
     SetGameModeText("BLUE RPG | Brasil Ficticio");
+    ScooterVehicle = INVALID_VEHICLE_ID;
     ShowPlayerMarkers(PLAYER_MARKERS_MODE_GLOBAL);
     ShowNameTags(true);
     SetNameTagDrawDistance(35.0);
@@ -67,6 +69,8 @@ public OnGameModeInit()
     CityEntrancePickup = CreatePickup(1318, 1, 1481.0028, -1772.1364, 18.7890, 0);
     CityExitPickup = CreatePickup(1318, 1, 288.70, 169.70, 1007.17, CITY_WORLD);
     Create3DTextLabel("PREFEITURA BLUE", COLOR_RED, 1481.0028, -1772.1364, 20.0, 25.0, 0, 0);
+    ScooterPickup = CreatePickup(1318, 1, 1488.0, -1767.5, 18.7890, 0);
+    Create3DTextLabel("SCOOTER GRATUITA - PRESSIONE F", COLOR_YELLOW, 1488.0, -1767.5, 20.0, 15.0, 0, 0);
     // Decoracao de Natal na area externa indicada pelo administrador.
     CreateObject(19076, 1479.8259, -1674.1934, 13.35, 0.0, 0.0, 0.0);
     CreateObject(19054, 1477.9, -1674.2, 13.45, 0.0, 0.0, 15.0);
@@ -205,6 +209,8 @@ public OnPlayerPickUpPickup(playerid, pickupid)
     if (!PlayerLogged[playerid]) return 1;
     if (pickupid == CityEntrancePickup && !InsideCity[playerid])
         SendClientMessage(playerid, COLOR_WHITE, "PREFEITURA BLUE: pressione N para entrar.");
+    if (pickupid == ScooterPickup)
+        SendClientMessage(playerid, COLOR_YELLOW, "SCOOTER: pressione F para retirar. Existe apenas uma no servidor.");
     for (new j = 0; j < 4; j++)
     {
         if (pickupid == JobBriefcasePickup[j] && PlayerJob[playerid] == j + 1 && JobVehicle[playerid] == INVALID_VEHICLE_ID)
@@ -217,6 +223,23 @@ public OnPlayerPickUpPickup(playerid, pickupid)
 
 public OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
 {
+    if ((newkeys & KEY_SECONDARY_ATTACK) && PlayerLogged[playerid] && IsPlayerInRangeOfPoint(playerid, 3.5, 1488.0, -1767.5, 18.7890))
+    {
+        if (ScooterVehicle != INVALID_VEHICLE_ID)
+        {
+            SendClientMessage(playerid, COLOR_RED, "A unica scooter ja esta no mundo. Aguarde ela ser destruida.");
+            return 1;
+        }
+        ScooterVehicle = CreateVehicle(462, 1491.0, -1767.5, 18.7890, 90.0, 1, 1, -1);
+        if (ScooterVehicle == INVALID_VEHICLE_ID)
+        {
+            SendClientMessage(playerid, COLOR_RED, "Nao foi possivel criar a scooter.");
+            return 1;
+        }
+        SetVehicleVirtualWorld(ScooterVehicle, 0);
+        SendClientMessage(playerid, COLOR_GREEN, "Scooter criada! Existe apenas uma no servidor.");
+        return 1;
+    }
     if ((newkeys & KEY_SECONDARY_ATTACK) && PlayerJob[playerid] > 0 && JobVehicle[playerid] == INVALID_VEHICLE_ID)
     {
         new j = PlayerJob[playerid] - 1;
@@ -637,6 +660,12 @@ public OnPlayerCommandText(playerid, cmdtext[])
     return 0;
 }
 
+
+public OnVehicleDeath(vehicleid, killerid)
+{
+    if (vehicleid == ScooterVehicle) ScooterVehicle = INVALID_VEHICLE_ID;
+    return 1;
+}
 
 public OnVehicleSpawn(vehicleid)
 {
