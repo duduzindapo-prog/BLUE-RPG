@@ -8,12 +8,20 @@
 #define DIALOG_LOGIN 1000
 #define DIALOG_REGISTER 1001
 #define DIALOG_ADMIN 1002
+#define DIALOG_JOBS 1003
+#define CITY_WORLD 77
+#define CITY_INTERIOR 3
 #define ADMIN_NAME "lobo_blue"
 
 new bool:PlayerLogged[MAX_PLAYERS];
 new bool:MapTeleportEnabled[MAX_PLAYERS];
 new Float:LastLocX[MAX_PLAYERS], Float:LastLocY[MAX_PLAYERS], Float:LastLocZ[MAX_PLAYERS];
 new bool:HasLastLoc[MAX_PLAYERS];
+new CityEntrancePickup, CityExitPickup;
+new bool:InsideCity[MAX_PLAYERS];
+new PlayerJob[MAX_PLAYERS], JobStep[MAX_PLAYERS], JobVehicle[MAX_PLAYERS];
+new Float:RouteX[3][5] = {{2120.0,2240.0,2380.0,2460.0,2320.0},{1950.0,1810.0,1680.0,1570.0,1450.0},{1260.0,1100.0,950.0,820.0,680.0}};
+new Float:RouteY[3][5] = {{-1780.0,-1660.0,-1780.0,-1900.0,-2020.0},{-1900.0,-1810.0,-1710.0,-1600.0,-1500.0},{-1300.0,-1200.0,-1100.0,-1000.0,-900.0}};
 
 main()
 {
@@ -31,7 +39,11 @@ public OnGameModeInit()
     SetNameTagDrawDistance(35.0);
     DisableInteriorEnterExits();
     EnableStuntBonusForAll(false);
-    AddPlayerClass(0, 1481.0254, -1771.2046, 18.7958, 0.0, 0, 0, 0, 0, 0, 0);
+    AddPlayerClass(0, 1481.0028, -1772.1364, 18.7890, 0.0, 0, 0, 0, 0, 0, 0);
+    CityEntrancePickup = CreatePickup(1318, 1, 1481.0028, -1772.1364, 18.7890, 0);
+    CityExitPickup = CreatePickup(1318, 1, 288.70, 169.70, 1007.17, CITY_WORLD);
+    Create3DTextLabel("PREFEITURA BLUE", COLOR_RED, 1481.0028, -1772.1364, 20.0, 25.0, 0, 0);
+    Create3DTextLabel("SAIDA - pressione N", COLOR_RED, 288.70, 169.70, 1008.0, 15.0, CITY_WORLD, 0);
     print("[BLUE RPG] Gamemode iniciado sem plugins ou SQLite.");
     print("[BLUE RPG] Contas em arquivos locais de scriptfiles.");
     return 1;
@@ -51,7 +63,12 @@ public OnPlayerConnect(playerid)
     PlayerLogged[playerid] = false;
     MapTeleportEnabled[playerid] = false;
     HasLastLoc[playerid] = false;
+    InsideCity[playerid] = false;
+    PlayerJob[playerid] = 0;
+    JobStep[playerid] = 0;
+    JobVehicle[playerid] = INVALID_VEHICLE_ID;
     TogglePlayerControllable(playerid, false);
+    SetPlayerMapIcon(playerid, 0, 1481.0028, -1772.1364, 18.7890, 53, 0, MAPICON_LOCAL);
     GetPlayerName(playerid, playerName, sizeof(playerName));
 
     SendClientMessage(playerid, COLOR_BLUE, "========================================");
@@ -92,11 +109,46 @@ public OnPlayerSpawn(playerid)
         TogglePlayerControllable(playerid, false);
         return 1;
     }
-    SetPlayerPos(playerid, 1481.0254, -1771.2046, 18.7958);
+    SetPlayerInterior(playerid, 0);
+    SetPlayerVirtualWorld(playerid, 0);
+    SetPlayerPos(playerid, 1481.0028, -1772.1364, 18.7890);
     SetPlayerFacingAngle(playerid, 0.0);
     SetCameraBehindPlayer(playerid);
     TogglePlayerControllable(playerid, true);
     SendClientMessage(playerid, COLOR_GREEN, "Voce chegou a Los Santos. Bem-vindo ao BLUE RPG!");
+    return 1;
+}
+
+
+public OnPlayerPickUpPickup(playerid, pickupid)
+{
+    if (!PlayerLogged[playerid]) return 1;
+    if (pickupid == CityEntrancePickup && !InsideCity[playerid])
+    {
+        SetPlayerInterior(playerid, CITY_INTERIOR);
+        SetPlayerVirtualWorld(playerid, CITY_WORLD);
+        SetPlayerPos(playerid, 288.70, 169.70, 1007.17);
+        SetPlayerFacingAngle(playerid, 180.0);
+        SetCameraBehindPlayer(playerid);
+        InsideCity[playerid] = true;
+        SendClientMessage(playerid, COLOR_GREEN, "Bem-vindo a Prefeitura BLUE. Para sair, fique no circulo e pressione N.");
+        SendClientMessage(playerid, COLOR_WHITE, "Use /empregos para escolher seu trabalho.");
+    }
+    return 1;
+}
+
+public OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
+{
+    if ((newkeys & KEY_NO) && InsideCity[playerid] && IsPlayerInRangeOfPoint(playerid, 3.0, 288.70, 169.70, 1007.17))
+    {
+        SetPlayerInterior(playerid, 0);
+        SetPlayerVirtualWorld(playerid, 0);
+        SetPlayerPos(playerid, 1481.0028, -1772.1364, 18.7890);
+        SetPlayerFacingAngle(playerid, 0.0);
+        SetCameraBehindPlayer(playerid);
+        InsideCity[playerid] = false;
+        SendClientMessage(playerid, COLOR_GREEN, "Voce saiu da Prefeitura BLUE.");
+    }
     return 1;
 }
 
@@ -175,6 +227,11 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
         return 1;
     }
 
+    if (dialogid == DIALOG_JOBS)
+    {
+        if (response && InsideCity[playerid] && PlayerJob[playerid] == 0) StartJob(playerid, listitem + 1);
+        return 1;
+    }
     if (dialogid == DIALOG_ADMIN)
     {
         if (!response) return 1;
@@ -227,6 +284,20 @@ public OnPlayerCommandText(playerid, cmdtext[])
         SendClientMessage(playerid, COLOR_RED, "Faca login primeiro.");
         return 1;
     }
+
+    if (!strcmp(cmdtext, "/empregos", true))
+    {
+        if (!InsideCity[playerid]) { SendClientMessage(playerid, COLOR_RED, "Acesse a Prefeitura para escolher um emprego."); return 1; }
+        if (PlayerJob[playerid] != 0) { SendClientMessage(playerid, COLOR_RED, "Voce ja possui um emprego ativo."); return 1; }
+        ShowPlayerDialog(playerid, DIALOG_JOBS, DIALOG_STYLE_LIST, "Central de Empregos", "Entregador - $500\\nColetor de lixo - $700\\nMotorista de onibus - $900", "Escolher", "Voltar");
+        return 1;
+    }
+    if (!strcmp(cmdtext, "/demitir", true))
+    {
+        if (PlayerJob[playerid] != 0) FinishJob(playerid, false);
+        else SendClientMessage(playerid, COLOR_RED, "Voce nao possui emprego ativo.");
+        return 1;
+    }
     if (!strcmp(cmdtext, "/blue", true))
     {
         SendClientMessage(playerid, COLOR_BLUE, "BLUE RPG | Brasil Ficticio | Versao 0.3.0");
@@ -277,6 +348,60 @@ public OnPlayerCommandText(playerid, cmdtext[])
         return 1;
     }
     return 0;
+}
+
+
+public OnPlayerEnterCheckpoint(playerid)
+{
+    if (PlayerJob[playerid] == 0) return 1;
+    JobStep[playerid]++;
+    if (JobStep[playerid] >= 5)
+    {
+        GivePlayerMoney(playerid, PlayerJob[playerid] == 1 ? 500 : (PlayerJob[playerid] == 2 ? 700 : 900));
+        SendClientMessage(playerid, COLOR_GREEN, "Rota concluida! Pagamento recebido.");
+        FinishJob(playerid, true);
+        return 1;
+    }
+    SetPlayerCheckpoint(playerid, RouteX[PlayerJob[playerid]-1][JobStep[playerid]], RouteY[PlayerJob[playerid]-1][JobStep[playerid]], 13.0, 5.0);
+    SendClientMessage(playerid, COLOR_WHITE, "Checkpoint concluido. Siga para o proximo destino.");
+    return 1;
+}
+
+stock StartJob(playerid, jobid)
+{
+    new model;
+    new Float:x = 1488.0, Float:y = -1738.0, Float:z = 13.5;
+    if (jobid == 1) model = 482;
+    else if (jobid == 2) { model = 408; x = 1498.0; }
+    else { model = 431; x = 1508.0; }
+    PlayerJob[playerid] = jobid;
+    JobStep[playerid] = 0;
+    JobVehicle[playerid] = CreateVehicle(model, x, y, z, 90.0, 1, 1, -1);
+    SetPlayerInterior(playerid, 0);
+    SetPlayerVirtualWorld(playerid, 0);
+    SetPlayerPos(playerid, x + 2.0, y, z);
+    PutPlayerInVehicle(playerid, JobVehicle[playerid], 0);
+    InsideCity[playerid] = false;
+    SetPlayerCheckpoint(playerid, RouteX[jobid-1][0], RouteY[jobid-1][0], 13.0, 5.0);
+    if (jobid == 1) SendClientMessage(playerid, COLOR_GREEN, "Entregador: complete 5 entregas para receber $500.");
+    else if (jobid == 2) SendClientMessage(playerid, COLOR_GREEN, "Coletor: complete 5 coletas para receber $700.");
+    else SendClientMessage(playerid, COLOR_GREEN, "Motorista: complete 5 paradas para receber $900.");
+    return 1;
+}
+
+stock FinishJob(playerid, bool:completed)
+{
+    DisablePlayerCheckpoint(playerid);
+    if (JobVehicle[playerid] != INVALID_VEHICLE_ID)
+    {
+        RemovePlayerFromVehicle(playerid);
+        DestroyVehicle(JobVehicle[playerid]);
+        JobVehicle[playerid] = INVALID_VEHICLE_ID;
+    }
+    PlayerJob[playerid] = 0;
+    JobStep[playerid] = 0;
+    if (!completed) SendClientMessage(playerid, COLOR_RED, "Emprego cancelado. Sem pagamento.");
+    return 1;
 }
 
 stock GetAccountPath(const playerName[], path[], size)
