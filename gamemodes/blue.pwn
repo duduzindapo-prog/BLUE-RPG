@@ -496,9 +496,9 @@ stock StartJob(playerid, jobid)
 {
     new model;
     new Float:x = 1488.0, Float:y = -1738.0, Float:z = 13.5;
-    if (jobid == 1) { model = 482; x = 1090.0; y = -1350.0; }
-    else if (jobid == 2) { model = 408; x = 2740.0; y = -2450.0; }
-    else { model = 431; x = 1775.0; y = -1895.0; }
+    if (jobid == 1) { model = 482; x = 1510.0; y = -1735.0; }
+    else if (jobid == 2) { model = 408; x = 1540.0; y = -1735.0; }
+    else { model = 431; x = 1570.0; y = -1735.0; }
     PlayerJob[playerid] = jobid;
     JobStep[playerid] = 0;
     if (jobid == 1) SetPlayerSkin(playerid, 16);
