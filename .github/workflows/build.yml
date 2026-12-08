@@ -35,6 +35,7 @@ jobs:
           input: build/gamemodes/blue.pwn
           output: build/gamemodes/BLUE.amx
           includes: include
+          source_url: https://github.com/pawn-lang/compiler
 
       - name: Verificar compilacao
         run: test -s build/gamemodes/BLUE.amx
