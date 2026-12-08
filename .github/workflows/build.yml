@@ -1,5 +1,4 @@
-
-name: BLUE RPG - Compilacao Fase 1
+name: BLUE RPG - Compilacao SA-MP 0.3
 
 on:
   push:
@@ -12,7 +11,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Baixar projeto
         uses: actions/checkout@v4
@@ -23,24 +21,23 @@ jobs:
           mkdir -p build/scriptfiles
           cp gamemodes/blue.pwn build/gamemodes/blue.pwn
 
-      - name: Baixar includes open.mp
+      - name: Baixar includes SA-MP
         run: |
-          git clone --depth 1 https://github.com/openmultiplayer/omp-stdlib.git include
+          git clone --depth 1 https://github.com/pawn-lang/samp-stdlib.git include
 
-      - name: Compilar Pawn
+      - name: Compilar Pawn para SA-MP
         uses: knryuu/pawn-compiler-action@v1
         with:
           input: build/gamemodes/blue.pwn
-          output: build/gamemodes/blue.amx
+          output: build/gamemodes/BLUE.amx
           includes: include
 
       - name: Verificar compilacao
-        run: test -s build/gamemodes/blue.amx
+        run: test -s build/gamemodes/BLUE.amx
 
-      - name: Disponibilizar servidor
+      - name: Disponibilizar gamemode
         uses: actions/upload-artifact@v4
         with:
-          name: BLUE-RPG-Fase-1
+          name: BLUE-RPG-SA-MP
           path: build/
           if-no-files-found: error
-          
