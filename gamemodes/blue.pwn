@@ -9,6 +9,7 @@
 #define DIALOG_REGISTER 1001
 #define DIALOG_ADMIN 1002
 #define DIALOG_JOBS 1003
+#define DIALOG_FORGOT 1004
 #define CITY_WORLD 77
 #define CITY_INTERIOR 3
 #define ADMIN_NAME "lobo_blue"
@@ -18,6 +19,7 @@ new bool:MapTeleportEnabled[MAX_PLAYERS];
 new Float:LastLocX[MAX_PLAYERS], Float:LastLocY[MAX_PLAYERS], Float:LastLocZ[MAX_PLAYERS];
 new bool:HasLastLoc[MAX_PLAYERS];
 new CityEntrancePickup, CityExitPickup;
+new JobActors[3];
 new bool:InsideCity[MAX_PLAYERS];
 new PlayerJob[MAX_PLAYERS], JobStep[MAX_PLAYERS], JobVehicle[MAX_PLAYERS];
 new Float:RouteX[3][5] = {{2120.0,2240.0,2380.0,2460.0,2320.0},{1950.0,1810.0,1680.0,1570.0,1450.0},{1260.0,1100.0,950.0,820.0,680.0}};
@@ -43,6 +45,13 @@ public OnGameModeInit()
     CityEntrancePickup = CreatePickup(1318, 1, 1481.0028, -1772.1364, 18.7890, 0);
     CityExitPickup = CreatePickup(1318, 1, 288.70, 169.70, 1007.17, CITY_WORLD);
     Create3DTextLabel("PREFEITURA BLUE", COLOR_RED, 1481.0028, -1772.1364, 20.0, 25.0, 0, 0);
+    JobActors[0] = CreateActor(17, 286.9, 173.4, 1007.17, 180.0);
+    JobActors[1] = CreateActor(17, 288.7, 173.4, 1007.17, 180.0);
+    JobActors[2] = CreateActor(17, 290.5, 173.4, 1007.17, 180.0);
+    for (new i = 0; i < 3; i++) SetActorVirtualWorld(JobActors[i], CITY_WORLD);
+    Create3DTextLabel("ENTREGADOR\\nPressione F", COLOR_WHITE, 286.9, 171.7, 1008.0, 8.0, CITY_WORLD, 0);
+    Create3DTextLabel("COLETOR DE LIXO\\nPressione F", COLOR_WHITE, 288.7, 171.7, 1008.0, 8.0, CITY_WORLD, 0);
+    Create3DTextLabel("MOTORISTA\\nPressione F", COLOR_WHITE, 290.5, 171.7, 1008.0, 8.0, CITY_WORLD, 0);
     Create3DTextLabel("SAIDA - pressione N", COLOR_RED, 288.70, 169.70, 1008.0, 15.0, CITY_WORLD, 0);
     print("[BLUE RPG] Gamemode iniciado sem plugins ou SQLite.");
     print("[BLUE RPG] Contas em arquivos locais de scriptfiles.");
@@ -80,7 +89,7 @@ public OnPlayerConnect(playerid)
     if (fexist(path))
     {
         ShowPlayerDialog(playerid, DIALOG_LOGIN, DIALOG_STYLE_PASSWORD,
-            "BLUE RPG - Login", "Sua conta ja existe. Digite sua senha:", "Entrar", "Sair");
+            "BLUE RPG - Login", "Sua conta ja existe. Digite sua senha:\\n\\nSe esqueceu, toque em Esqueci.", "Entrar", "Esqueci");
     }
     else
     {
@@ -132,13 +141,31 @@ public OnPlayerPickUpPickup(playerid, pickupid)
         SetCameraBehindPlayer(playerid);
         InsideCity[playerid] = true;
         SendClientMessage(playerid, COLOR_GREEN, "Bem-vindo a Prefeitura BLUE. Para sair, fique no circulo e pressione N.");
-        SendClientMessage(playerid, COLOR_WHITE, "Use /empregos para escolher seu trabalho.");
+        SendClientMessage(playerid, COLOR_WHITE, "Aproxime-se de um atendente e pressione F para escolher seu trabalho.");
     }
     return 1;
 }
 
 public OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
 {
+    if ((newkeys & KEY_SECONDARY_ATTACK) && InsideCity[playerid])
+    {
+        if (PlayerJob[playerid] != 0)
+        {
+            SendClientMessage(playerid, COLOR_RED, "Voce ja esta empregado. Termine sua rota antes de escolher outro trabalho.");
+            return 1;
+        }
+        if (IsPlayerInRangeOfPoint(playerid, 2.2, 286.9, 171.7, 1007.17) ||
+            IsPlayerInRangeOfPoint(playerid, 2.2, 288.7, 171.7, 1007.17) ||
+            IsPlayerInRangeOfPoint(playerid, 2.2, 290.5, 171.7, 1007.17))
+        {
+            ShowPlayerDialog(playerid, DIALOG_JOBS, DIALOG_STYLE_LIST,
+                "Central de Empregos BLUE",
+                "Entregador - $500 por rota\\nColetor de lixo - $700 por rota\\nMotorista de onibus - $900 por rota",
+                "Selecionar", "Voltar");
+            return 1;
+        }
+    }
     if ((newkeys & KEY_NO) && InsideCity[playerid] && IsPlayerInRangeOfPoint(playerid, 3.0, 288.70, 169.70, 1007.17))
     {
         SetPlayerInterior(playerid, 0);
@@ -163,6 +190,12 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
     {
         if (!response)
         {
+            if (dialogid == DIALOG_LOGIN)
+            {
+                ShowPlayerDialog(playerid, DIALOG_FORGOT, DIALOG_STYLE_MSGBOX,
+                    "Recuperar senha", "A senha desta conta esta salva no arquivo da conta no servidor.\\nPeça ao administrador para consultar ou redefinir sua senha.", "Entendi", "Sair");
+                return 1;
+            }
             Kick(playerid);
             return 1;
         }
@@ -232,6 +265,13 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
         if (response && InsideCity[playerid] && PlayerJob[playerid] == 0) StartJob(playerid, listitem + 1);
         return 1;
     }
+    if (dialogid == DIALOG_FORGOT)
+    {
+        if (!response) Kick(playerid);
+        else ShowPlayerDialog(playerid, DIALOG_LOGIN, DIALOG_STYLE_PASSWORD,
+            "BLUE RPG - Login", "Digite sua senha. Se nao lembrar, escolha Esqueci.", "Entrar", "Esqueci");
+        return 1;
+    }
     if (dialogid == DIALOG_ADMIN)
     {
         if (!response) return 1;
@@ -285,19 +325,6 @@ public OnPlayerCommandText(playerid, cmdtext[])
         return 1;
     }
 
-    if (!strcmp(cmdtext, "/empregos", true))
-    {
-        if (!InsideCity[playerid]) { SendClientMessage(playerid, COLOR_RED, "Acesse a Prefeitura para escolher um emprego."); return 1; }
-        if (PlayerJob[playerid] != 0) { SendClientMessage(playerid, COLOR_RED, "Voce ja possui um emprego ativo."); return 1; }
-        ShowPlayerDialog(playerid, DIALOG_JOBS, DIALOG_STYLE_LIST, "Central de Empregos", "Entregador - $500\\nColetor de lixo - $700\\nMotorista de onibus - $900", "Escolher", "Voltar");
-        return 1;
-    }
-    if (!strcmp(cmdtext, "/demitir", true))
-    {
-        if (PlayerJob[playerid] != 0) FinishJob(playerid, false);
-        else SendClientMessage(playerid, COLOR_RED, "Voce nao possui emprego ativo.");
-        return 1;
-    }
     if (!strcmp(cmdtext, "/blue", true))
     {
         SendClientMessage(playerid, COLOR_BLUE, "BLUE RPG | Brasil Ficticio | Versao 0.3.0");
@@ -305,7 +332,7 @@ public OnPlayerCommandText(playerid, cmdtext[])
     }
     if (!strcmp(cmdtext, "/ajuda", true))
     {
-        SendClientMessage(playerid, COLOR_WHITE, "Comandos: /blue, /ajuda. Administrador: /admin, /setloc, /getloc.");
+        SendClientMessage(playerid, COLOR_WHITE, "Use os menus e botoes de interacao. Administrador: /admin, /setloc, /getloc.");
         return 1;
     }
     if (!strcmp(cmdtext, "/admin", true))
