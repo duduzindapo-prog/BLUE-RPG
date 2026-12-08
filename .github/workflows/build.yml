@@ -17,28 +17,11 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Extrair ZIP
+      - name: Preparar arquivos
         run: |
-          ZIP=$(find . -maxdepth 1 -iname '*.zip' | head -n 1)
-          test -n "$ZIP"
-          mkdir extracted
-          unzip -q "$ZIP" -d extracted
-
-          PWN=$(find extracted -type f -name '*.pwn' | head -n 1)
-          test -n "$PWN"
-
-          mkdir -p build/gamemodes build/scriptfiles
-          cp "$PWN" build/gamemodes/blue.pwn
-
-          CONFIG=$(find extracted -type f -name 'config.json' | head -n 1)
-          if [ -n "$CONFIG" ]; then
-            cp "$CONFIG" build/config.json
-          fi
-
-          SCRIPTS=$(find extracted -type d -name scriptfiles | head -n 1)
-          if [ -n "$SCRIPTS" ]; then
-            cp -r "$SCRIPTS/." build/scriptfiles/
-          fi
+          mkdir -p build/gamemodes
+          mkdir -p build/scriptfiles
+          cp gamemodes/blue.pwn build/gamemodes/blue.pwn
 
       - name: Baixar includes open.mp
         run: |
