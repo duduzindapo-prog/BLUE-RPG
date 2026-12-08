@@ -28,6 +28,7 @@ new bool:HasLastLoc[MAX_PLAYERS];
 new CityEntrancePickup, CityExitPickup;
 new JobActor, ShopActor;
 new bool:HasPhone[MAX_PLAYERS], bool:HasMP3[MAX_PLAYERS], bool:HasJBL[MAX_PLAYERS];
+new bool:RadioPlaying[MAX_PLAYERS];
 new PlayerText:PhoneBG[MAX_PLAYERS], PlayerText:PhoneTitle[MAX_PLAYERS], PlayerText:PhoneSpotify[MAX_PLAYERS], PlayerText:PhoneUber[MAX_PLAYERS], PlayerText:PhoneWhats[MAX_PLAYERS], PlayerText:PhoneCall[MAX_PLAYERS], PlayerText:PhoneClose[MAX_PLAYERS];
 new Float:JobRouteX[4][5] = {{1350.0,1420.0,1490.0,1560.0,1630.0},{1620.0,1680.0,1750.0,1810.0,1740.0},{2480.0,2420.0,2360.0,2300.0,2380.0},{1450.0,1510.0,1570.0,1630.0,1550.0}};
 new Float:JobRouteY[4][5] = {{-1750.0,-1710.0,-1680.0,-1720.0,-1780.0},{-1700.0,-1650.0,-1600.0,-1660.0,-1740.0},{-1660.0,-1590.0,-1530.0,-1600.0,-1710.0},{-1020.0,-1080.0,-1140.0,-1200.0,-1120.0}};
@@ -96,6 +97,7 @@ public OnPlayerConnect(playerid)
     OriginalSkin[playerid] = GetPlayerSkin(playerid);
     HudTicks[playerid] = 0;
     HasPhone[playerid] = false; HasMP3[playerid] = false; HasJBL[playerid] = false;
+    RadioPlaying[playerid] = false;
     CreatePhoneInterface(playerid);
     VehicleHud[playerid] = TextDrawCreate(475.0, 355.0, "BLUE MOTOR~n~KM/H: 0  |  GAS: 100%~n~DURABILIDADE: 100%");
     TextDrawLetterSize(VehicleHud[playerid], 0.22, 1.05);
@@ -139,6 +141,8 @@ public OnPlayerDisconnect(playerid, reason)
     print(message);
     PlayerLogged[playerid] = false;
     MapTeleportEnabled[playerid] = false;
+    StopAudioStreamForPlayer(playerid);
+    RadioPlaying[playerid] = false;
     TextDrawDestroy(VehicleHud[playerid]);
     DestroyPhoneInterface(playerid);
     return 1;
@@ -328,14 +332,27 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
     if (dialogid == DIALOG_PHONE_SPOTIFY)
     {
         if (!response) return 1;
-        if (strlen(inputtext) < 2) { SendClientMessage(playerid, COLOR_RED, "Digite pelo menos 2 caracteres."); return 1; }
-        ShowPlayerDialog(playerid, DIALOG_PHONE_RESULTS, DIALOG_STYLE_LIST, "Spotify BLUE - playlists demonstrativas", "BLUE Hits\nRap Brasil\nEletronica\nPesquisar novamente", "Selecionar", "Voltar"); return 1;
+        ShowPlayerDialog(playerid, DIALOG_PHONE_RESULTS, DIALOG_STYLE_LIST,
+            "RADIO FUNK - SUCESSO FM 88.3",
+            "Tocar radio\nParar radio",
+            "Selecionar", "Voltar");
+        return 1;
     }
     if (dialogid == DIALOG_PHONE_RESULTS)
     {
         if (!response) return 1;
-        if (listitem == 3) ShowPlayerDialog(playerid, DIALOG_PHONE_SPOTIFY, DIALOG_STYLE_INPUT, "Spotify BLUE - Pesquisa", "Digite o nome da musica ou artista:", "Buscar", "Voltar");
-        else SendClientMessage(playerid, COLOR_YELLOW, "Playlist selecionada. Audio do YouTube ainda nao pode ser reproduzido pelo SA-MP classico.");
+        if (listitem == 0)
+        {
+            PlayAudioStreamForPlayer(playerid, "https://servidor36.brlogic.com:8300/live?1696916321806");
+            RadioPlaying[playerid] = true;
+            SendClientMessage(playerid, COLOR_GREEN, "Radio Sucesso FM 88.3 iniciada! Use RADIO FUNK no celular para parar.");
+        }
+        else if (listitem == 1)
+        {
+            StopAudioStreamForPlayer(playerid);
+            RadioPlaying[playerid] = false;
+            SendClientMessage(playerid, COLOR_YELLOW, "Radio desligada.");
+        }
         return 1;
     }
     if (dialogid == DIALOG_FORGOT)
@@ -663,7 +680,7 @@ stock CreatePhoneInterface(playerid)
     PlayerTextDrawTextSize(playerid, PhoneBG[playerid], 635.0, 0.0); PlayerTextDrawLetterSize(playerid, PhoneBG[playerid], 0.0, 18.0);
     PhoneTitle[playerid] = CreatePlayerTextDraw(playerid, 510.0, 258.0, "BLUE PHONE");
     PlayerTextDrawFont(playerid, PhoneTitle[playerid], 2); PlayerTextDrawLetterSize(playerid, PhoneTitle[playerid], 0.25, 1.2); PlayerTextDrawColor(playerid, PhoneTitle[playerid], COLOR_WHITE);
-    PhoneSpotify[playerid] = CreatePlayerTextDraw(playerid, 510.0, 285.0, "SPOTIFY");
+    PhoneSpotify[playerid] = CreatePlayerTextDraw(playerid, 510.0, 285.0, "RADIO FUNK");
     PhoneUber[playerid] = CreatePlayerTextDraw(playerid, 510.0, 310.0, "UBER");
     PhoneWhats[playerid] = CreatePlayerTextDraw(playerid, 510.0, 335.0, "WHATSAPP");
     PhoneCall[playerid] = CreatePlayerTextDraw(playerid, 510.0, 360.0, "LIGACAO");
@@ -696,7 +713,7 @@ public OnPlayerClickPlayerTextDraw(playerid, PlayerText:playertextid)
     if (playertextid == PhoneSpotify[playerid])
     {
         if (!HasPhone[playerid]) { SendClientMessage(playerid, COLOR_RED, "Voce precisa ter um celular."); return 1; }
-        ShowPlayerDialog(playerid, DIALOG_PHONE_SPOTIFY, DIALOG_STYLE_INPUT, "Spotify BLUE - Pesquisa", "Digite o nome da musica ou artista:", "Buscar", "Voltar"); return 1;
+        ShowPlayerDialog(playerid, DIALOG_PHONE_SPOTIFY, DIALOG_STYLE_MSGBOX, "RADIO FUNK", "Radio Sucesso FM 88.3\nToque em OK para abrir os controles.", "Abrir", "Voltar"); return 1;
     }
     if (playertextid == PhoneUber[playerid]) { SendClientMessage(playerid, COLOR_YELLOW, "Uber BLUE: aplicativo em desenvolvimento."); return 1; }
     if (playertextid == PhoneWhats[playerid]) { SendClientMessage(playerid, COLOR_YELLOW, "WhatsApp BLUE: aplicativo em desenvolvimento."); return 1; }
