@@ -11,6 +11,12 @@
 #define DIALOG_JOBS 1003
 #define DIALOG_FORGOT 1004
 #define DIALOG_RESET 1005
+#define DIALOG_SHOP 1006
+#define DIALOG_PHONE_SPOTIFY 1007
+#define DIALOG_PHONE_RESULTS 1008
+#define SHOP_WORLD 78
+#define SHOP_INTERIOR 17
+#define COLOR_YELLOW 0xF1C40FFF
 #define CITY_WORLD 77
 #define CITY_INTERIOR 3
 #define ADMIN_NAME "lobo_blue"
@@ -20,13 +26,16 @@ new bool:MapTeleportEnabled[MAX_PLAYERS];
 new Float:LastLocX[MAX_PLAYERS], Float:LastLocY[MAX_PLAYERS], Float:LastLocZ[MAX_PLAYERS];
 new bool:HasLastLoc[MAX_PLAYERS];
 new CityEntrancePickup, CityExitPickup;
-new JobActor;
+new JobActor, ShopActor;
+new bool:HasPhone[MAX_PLAYERS], bool:HasMP3[MAX_PLAYERS], bool:HasJBL[MAX_PLAYERS];
+new PlayerText:PhoneBG[MAX_PLAYERS], PlayerText:PhoneTitle[MAX_PLAYERS], PlayerText:PhoneSpotify[MAX_PLAYERS], PlayerText:PhoneUber[MAX_PLAYERS], PlayerText:PhoneWhats[MAX_PLAYERS], PlayerText:PhoneCall[MAX_PLAYERS], PlayerText:PhoneClose[MAX_PLAYERS];
+new Float:JobJobRouteX[4][5] = {{1350.0,1420.0,1490.0,1560.0,1630.0},{1620.0,1680.0,1750.0,1810.0,1740.0},{2480.0,2420.0,2360.0,2300.0,2380.0},{1450.0,1510.0,1570.0,1630.0,1550.0}};
+new Float:JobJobRouteY[4][5] = {{-1750.0,-1710.0,-1680.0,-1720.0,-1780.0},{-1700.0,-1650.0,-1600.0,-1660.0,-1740.0},{-1660.0,-1590.0,-1530.0,-1600.0,-1710.0},{-1020.0,-1080.0,-1140.0,-1200.0,-1120.0}};
 new bool:InsideCity[MAX_PLAYERS];
 new PlayerJob[MAX_PLAYERS], JobStep[MAX_PLAYERS], JobVehicle[MAX_PLAYERS];
 new OriginalSkin[MAX_PLAYERS], VehicleFuel[MAX_VEHICLES], HudTicks[MAX_PLAYERS];
 new Text:VehicleHud[MAX_PLAYERS];
-new Float:RouteX[3][5] = {{1620.0,1680.0,1750.0,1810.0,1740.0},{2480.0,2420.0,2360.0,2300.0,2380.0},{1450.0,1510.0,1570.0,1630.0,1550.0}};
-new Float:RouteY[3][5] = {{-1700.0,-1650.0,-1600.0,-1660.0,-1740.0},{-1660.0,-1590.0,-1530.0,-1600.0,-1710.0},{-1020.0,-1080.0,-1140.0,-1200.0,-1120.0}};
+
 
 main()
 {
@@ -49,14 +58,18 @@ public OnGameModeInit()
     CityExitPickup = CreatePickup(1318, 1, 288.70, 169.70, 1007.17, CITY_WORLD);
     Create3DTextLabel("PREFEITURA BLUE", COLOR_RED, 1481.0028, -1772.1364, 20.0, 25.0, 0, 0);
     // Decoracao de Natal na area externa indicada pelo administrador.
-    CreateObject(19076, 1479.8259, -1674.1934, 14.0468, 0.0, 0.0, 0.0);
-    CreateObject(19054, 1477.9, -1674.2, 14.0468, 0.0, 0.0, 15.0);
-    CreateObject(19055, 1481.7, -1674.2, 14.0468, 0.0, 0.0, 330.0);
-    CreateObject(19056, 1479.8, -1676.1, 14.0468, 0.0, 0.0, 0.0);
+    CreateObject(19076, 1479.8259, -1674.1934, 12.95, 0.0, 0.0, 0.0);
+    CreateObject(19054, 1477.9, -1674.2, 13.05, 0.0, 0.0, 15.0);
+    CreateObject(19055, 1481.7, -1674.2, 13.05, 0.0, 0.0, 330.0);
+    CreateObject(19056, 1479.8, -1676.1, 13.05, 0.0, 0.0, 0.0);
     JobActor = CreateActor(17, 298.7850, 181.3721, 1007.1718, 180.0);
     SetActorVirtualWorld(JobActor, CITY_WORLD);
     Create3DTextLabel("CENTRAL DE EMPREGOS - Pressione F", COLOR_WHITE, 298.7850, 181.3721, 1008.0, 8.0, CITY_WORLD, 0);
     Create3DTextLabel("SAIDA - pressione N", COLOR_RED, 288.70, 169.70, 1008.0, 15.0, CITY_WORLD, 0);
+    Create3DTextLabel("BLUE 24/7 - pressione N para entrar", COLOR_WHITE, 1352.3205, -1759.2500, 14.5, 15.0, 0, 0);
+    ShopActor = CreateActor(12, -26.0, -184.2, 1003.5469, 0.0);
+    SetActorVirtualWorld(ShopActor, SHOP_WORLD);
+    Create3DTextLabel("ATENDIMENTO 24/7 - pressione F", COLOR_WHITE, -26.0, -182.8, 1004.3, 8.0, SHOP_WORLD, 0);
     print("[BLUE RPG] Gamemode iniciado sem plugins ou SQLite.");
     print("[BLUE RPG] Contas em arquivos locais de scriptfiles.");
     return 1;
@@ -82,6 +95,8 @@ public OnPlayerConnect(playerid)
     JobVehicle[playerid] = INVALID_VEHICLE_ID;
     OriginalSkin[playerid] = GetPlayerSkin(playerid);
     HudTicks[playerid] = 0;
+    HasPhone[playerid] = false; HasMP3[playerid] = false; HasJBL[playerid] = false;
+    CreatePhoneInterface(playerid);
     VehicleHud[playerid] = TextDrawCreate(475.0, 355.0, "BLUE MOTOR~n~KM/H: 0  |  GAS: 100%~n~DURABILIDADE: 100%");
     TextDrawLetterSize(VehicleHud[playerid], 0.22, 1.05);
     TextDrawColor(VehicleHud[playerid], COLOR_WHITE);
@@ -125,6 +140,7 @@ public OnPlayerDisconnect(playerid, reason)
     PlayerLogged[playerid] = false;
     MapTeleportEnabled[playerid] = false;
     TextDrawDestroy(VehicleHud[playerid]);
+    DestroyPhoneInterface(playerid);
     return 1;
 }
 
@@ -156,6 +172,17 @@ public OnPlayerPickUpPickup(playerid, pickupid)
 
 public OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
 {
+    if ((newkeys & KEY_NO) && GetPlayerInterior(playerid) == 0 && IsPlayerInRangeOfPoint(playerid, 3.5, 1352.3205, -1759.2500, 13.5078))
+    {
+        SetPlayerInterior(playerid, SHOP_INTERIOR); SetPlayerVirtualWorld(playerid, SHOP_WORLD);
+        SetPlayerPos(playerid, -26.0, -186.5, 1003.5469); SetPlayerFacingAngle(playerid, 0.0); SetCameraBehindPlayer(playerid);
+        SendClientMessage(playerid, COLOR_GREEN, "Voce entrou na BLUE 24/7. Fale com a atendente usando F."); return 1;
+    }
+    if ((newkeys & KEY_NO) && GetPlayerInterior(playerid) == SHOP_INTERIOR && GetPlayerVirtualWorld(playerid) == SHOP_WORLD && IsPlayerInRangeOfPoint(playerid, 3.0, -26.0, -186.5, 1003.5469))
+    {
+        SetPlayerInterior(playerid, 0); SetPlayerVirtualWorld(playerid, 0);
+        SetPlayerPos(playerid, 1352.3205, -1759.2500, 13.5078); SetCameraBehindPlayer(playerid); return 1;
+    }
     if ((newkeys & KEY_NO) && !InsideCity[playerid] && IsPlayerInRangeOfPoint(playerid, 3.5, 1481.0028, -1772.1364, 18.7890))
     {
         SetPlayerInterior(playerid, CITY_INTERIOR);
@@ -168,6 +195,10 @@ public OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
         SendClientMessage(playerid, COLOR_WHITE, "Aproxime-se do NPC atras do balcao e pressione F para escolher seu trabalho.");
         return 1;
     }
+    if ((newkeys & KEY_SECONDARY_ATTACK) && GetPlayerInterior(playerid) == SHOP_INTERIOR && GetPlayerVirtualWorld(playerid) == SHOP_WORLD && IsPlayerInRangeOfPoint(playerid, 3.5, -26.0, -182.8, 1003.5469))
+    {
+        ShowPlayerDialog(playerid, DIALOG_SHOP, DIALOG_STYLE_LIST, "BLUE 24/7 - Eletronicos", "Celular smartphone - $1.200\nMP3 Player - $500\nCaixa JBL - $800", "Comprar", "Sair"); return 1;
+    }
     if ((newkeys & KEY_SECONDARY_ATTACK) && InsideCity[playerid])
     {
         if (PlayerJob[playerid] != 0)
@@ -179,7 +210,7 @@ public OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
         {
             ShowPlayerDialog(playerid, DIALOG_JOBS, DIALOG_STYLE_LIST,
                 "Central de Empregos BLUE",
-                "Entregador de Van - $500 por rota\nColetor de Lixo - $700 por rota\nMotorista de Onibus - $900 por rota",
+                "Entregador de Pizza - $350 por rota\nEntregador de Encomendas - $450 por rota\nColetor de Lixo - $500 por rota\nMotorista de Onibus - $600 por rota",
                 "Selecionar", "Voltar");
             return 1;
         }
@@ -280,7 +311,31 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
 
     if (dialogid == DIALOG_JOBS)
     {
-        if (response && InsideCity[playerid] && PlayerJob[playerid] == 0) StartJob(playerid, listitem + 1);
+        if (response && InsideCity[playerid] && PlayerJob[playerid] == 0 && listitem >= 0 && listitem < 4) StartJob(playerid, listitem + 1);
+        return 1;
+    }
+    if (dialogid == DIALOG_SHOP)
+    {
+        if (!response) return 1;
+        new price = listitem == 0 ? 1200 : (listitem == 1 ? 500 : 800);
+        if (listitem < 0 || listitem > 2) return 1;
+        if (GetPlayerMoney(playerid) < price) { SendClientMessage(playerid, COLOR_RED, "Dinheiro insuficiente. Trabalhe para conseguir."); return 1; }
+        if ((listitem == 0 && HasPhone[playerid]) || (listitem == 1 && HasMP3[playerid]) || (listitem == 2 && HasJBL[playerid])) { SendClientMessage(playerid, COLOR_RED, "Voce ja possui esse item."); return 1; }
+        GivePlayerMoney(playerid, -price);
+        if (listitem == 0) HasPhone[playerid] = true; else if (listitem == 1) HasMP3[playerid] = true; else HasJBL[playerid] = true;
+        SendClientMessage(playerid, COLOR_GREEN, "Compra realizada! Item adicionado ao inventario desta sessao."); return 1;
+    }
+    if (dialogid == DIALOG_PHONE_SPOTIFY)
+    {
+        if (!response) return 1;
+        if (strlen(inputtext) < 2) { SendClientMessage(playerid, COLOR_RED, "Digite pelo menos 2 caracteres."); return 1; }
+        ShowPlayerDialog(playerid, DIALOG_PHONE_RESULTS, DIALOG_STYLE_LIST, "Spotify BLUE - playlists demonstrativas", "BLUE Hits\nRap Brasil\nEletronica\nPesquisar novamente", "Selecionar", "Voltar"); return 1;
+    }
+    if (dialogid == DIALOG_PHONE_RESULTS)
+    {
+        if (!response) return 1;
+        if (listitem == 3) ShowPlayerDialog(playerid, DIALOG_PHONE_SPOTIFY, DIALOG_STYLE_INPUT, "Spotify BLUE - Pesquisa", "Digite o nome da musica ou artista:", "Buscar", "Voltar");
+        else SendClientMessage(playerid, COLOR_YELLOW, "Playlist selecionada. Audio do YouTube ainda nao pode ser reproduzido pelo SA-MP classico.");
         return 1;
     }
     if (dialogid == DIALOG_FORGOT)
@@ -383,6 +438,16 @@ public OnPlayerCommandText(playerid, cmdtext[])
         return 1;
     }
 
+    if (!strcmp(cmdtext, "/cel", true))
+    {
+        if (!HasPhone[playerid]) { SendClientMessage(playerid, COLOR_RED, "Compre um celular na BLUE 24/7 primeiro."); return 1; }
+        ShowPhoneInterface(playerid); return 1;
+    }
+    if (!strcmp(cmdtext, "/cancelar", true))
+    {
+        if (PlayerJob[playerid] == 0) { SendClientMessage(playerid, COLOR_RED, "Voce nao esta trabalhando."); return 1; }
+        FinishJob(playerid, false); return 1;
+    }
     if (!strcmp(cmdtext, "/blue", true))
     {
         SendClientMessage(playerid, COLOR_BLUE, "BLUE RPG | Brasil Ficticio | Versao 0.3.0");
@@ -482,12 +547,12 @@ public OnPlayerEnterCheckpoint(playerid)
     JobStep[playerid]++;
     if (JobStep[playerid] >= 5)
     {
-        GivePlayerMoney(playerid, PlayerJob[playerid] == 1 ? 500 : (PlayerJob[playerid] == 2 ? 700 : 900));
+        GivePlayerMoney(playerid, PlayerJob[playerid] == 1 ? 350 : (PlayerJob[playerid] == 2 ? 450 : (PlayerJob[playerid] == 3 ? 500 : 600)));
         SendClientMessage(playerid, COLOR_GREEN, "Rota concluida! Pagamento recebido.");
         FinishJob(playerid, true);
         return 1;
     }
-    SetPlayerCheckpoint(playerid, RouteX[PlayerJob[playerid]-1][JobStep[playerid]], RouteY[PlayerJob[playerid]-1][JobStep[playerid]], 13.0, 5.0);
+    SetPlayerCheckpoint(playerid, JobRouteX[PlayerJob[playerid]-1][JobStep[playerid]], JobRouteY[PlayerJob[playerid]-1][JobStep[playerid]], 13.0, 5.0);
     SendClientMessage(playerid, COLOR_WHITE, "Checkpoint concluido. Siga para o proximo destino.");
     return 1;
 }
@@ -495,26 +560,29 @@ public OnPlayerEnterCheckpoint(playerid)
 stock StartJob(playerid, jobid)
 {
     new model;
-    new Float:x = 1488.0, Float:y = -1738.0, Float:z = 13.5;
-    if (jobid == 1) { model = 482; x = 1510.0; y = -1735.0; }
-    else if (jobid == 2) { model = 408; x = 1540.0; y = -1735.0; }
-    else { model = 431; x = 1570.0; y = -1735.0; }
+    new Float:x, Float:y, Float:z = 14.0;
+    if (jobid == 1) { model = 448; x = 1340.0; y = -1759.0; }
+    else if (jobid == 2) { model = 482; x = 1360.0; y = -1759.0; }
+    else if (jobid == 3) { model = 408; x = 1380.0; y = -1759.0; }
+    else { model = 431; x = 1400.0; y = -1759.0; }
     PlayerJob[playerid] = jobid;
     JobStep[playerid] = 0;
-    if (jobid == 1) SetPlayerSkin(playerid, 16);
-    else if (jobid == 2) SetPlayerSkin(playerid, 27);
+    if (jobid == 1) SetPlayerSkin(playerid, 155);
+    else if (jobid == 2) SetPlayerSkin(playerid, 16);
+    else if (jobid == 3) SetPlayerSkin(playerid, 27);
     else SetPlayerSkin(playerid, 61);
     JobVehicle[playerid] = CreateVehicle(model, x, y, z, 90.0, 1, 1, -1);
     VehicleFuel[JobVehicle[playerid]] = 100;
     SetPlayerInterior(playerid, 0);
     SetPlayerVirtualWorld(playerid, 0);
-    SetPlayerPos(playerid, x + 2.0, y, z);
+    SetPlayerPos(playerid, x + 2.0, y, z + 0.5);
     PutPlayerInVehicle(playerid, JobVehicle[playerid], 0);
     InsideCity[playerid] = false;
-    SetPlayerCheckpoint(playerid, RouteX[jobid-1][0], RouteY[jobid-1][0], 13.0, 5.0);
-    if (jobid == 1) SendClientMessage(playerid, COLOR_GREEN, "Entregador: complete 5 entregas para receber $500.");
-    else if (jobid == 2) SendClientMessage(playerid, COLOR_GREEN, "Coletor: complete 5 coletas para receber $700.");
-    else SendClientMessage(playerid, COLOR_GREEN, "Motorista: complete 5 paradas para receber $900.");
+    SetPlayerCheckpoint(playerid, JobRouteX[jobid-1][0], JobRouteY[jobid-1][0], 14.0, 5.0);
+    if (jobid == 1) SendClientMessage(playerid, COLOR_GREEN, "Entregador de pizza: leve 5 pedidos. Pagamento: $350.");
+    else if (jobid == 2) SendClientMessage(playerid, COLOR_GREEN, "Entregador: complete 5 encomendas. Pagamento: $450.");
+    else if (jobid == 3) SendClientMessage(playerid, COLOR_GREEN, "Coletor: complete 5 coletas. Pagamento: $500.");
+    else SendClientMessage(playerid, COLOR_GREEN, "Motorista: complete 5 paradas. Pagamento: $600.");
     return 1;
 }
 
@@ -578,4 +646,54 @@ stock SaveCurrentLocation(playerid)
     SendClientMessage(playerid, COLOR_GREEN, coords);
     SendClientMessage(playerid, COLOR_WHITE, "Envie esses valores para ajustar esse local no mapa.");
     return 1;
+}
+
+
+stock CreatePhoneInterface(playerid)
+{
+    PhoneBG[playerid] = CreatePlayerTextDraw(playerid, 500.0, 250.0, "_");
+    PlayerTextDrawUseBox(playerid, PhoneBG[playerid], 1); PlayerTextDrawBoxColor(playerid, PhoneBG[playerid], 0x101820EE);
+    PlayerTextDrawTextSize(playerid, PhoneBG[playerid], 635.0, 0.0); PlayerTextDrawLetterSize(playerid, PhoneBG[playerid], 0.0, 18.0);
+    PhoneTitle[playerid] = CreatePlayerTextDraw(playerid, 510.0, 258.0, "BLUE PHONE");
+    PlayerTextDrawFont(playerid, PhoneTitle[playerid], 2); PlayerTextDrawLetterSize(playerid, PhoneTitle[playerid], 0.25, 1.2); PlayerTextDrawColor(playerid, PhoneTitle[playerid], COLOR_WHITE);
+    PhoneSpotify[playerid] = CreatePlayerTextDraw(playerid, 510.0, 285.0, "SPOTIFY");
+    PhoneUber[playerid] = CreatePlayerTextDraw(playerid, 510.0, 310.0, "UBER");
+    PhoneWhats[playerid] = CreatePlayerTextDraw(playerid, 510.0, 335.0, "WHATSAPP");
+    PhoneCall[playerid] = CreatePlayerTextDraw(playerid, 510.0, 360.0, "LIGACAO");
+    PhoneClose[playerid] = CreatePlayerTextDraw(playerid, 590.0, 390.0, "FECHAR");
+    new PlayerText:items[5]; items[0]=PhoneSpotify[playerid]; items[1]=PhoneUber[playerid]; items[2]=PhoneWhats[playerid]; items[3]=PhoneCall[playerid]; items[4]=PhoneClose[playerid];
+    for (new i=0; i<5; i++) { PlayerTextDrawFont(playerid, items[i], 2); PlayerTextDrawLetterSize(playerid, items[i], 0.22, 1.0); PlayerTextDrawColor(playerid, items[i], COLOR_WHITE); PlayerTextDrawSetSelectable(playerid, items[i], 1); }
+    return 1;
+}
+stock ShowPhoneInterface(playerid)
+{
+    PlayerTextDrawShow(playerid, PhoneBG[playerid]); PlayerTextDrawShow(playerid, PhoneTitle[playerid]);
+    PlayerTextDrawShow(playerid, PhoneSpotify[playerid]); PlayerTextDrawShow(playerid, PhoneUber[playerid]);
+    PlayerTextDrawShow(playerid, PhoneWhats[playerid]); PlayerTextDrawShow(playerid, PhoneCall[playerid]); PlayerTextDrawShow(playerid, PhoneClose[playerid]);
+    SelectTextDraw(playerid, COLOR_BLUE); return 1;
+}
+stock DestroyPhoneInterface(playerid)
+{
+    PlayerTextDrawDestroy(playerid, PhoneBG[playerid]); PlayerTextDrawDestroy(playerid, PhoneTitle[playerid]);
+    PlayerTextDrawDestroy(playerid, PhoneSpotify[playerid]); PlayerTextDrawDestroy(playerid, PhoneUber[playerid]);
+    PlayerTextDrawDestroy(playerid, PhoneWhats[playerid]); PlayerTextDrawDestroy(playerid, PhoneCall[playerid]); PlayerTextDrawDestroy(playerid, PhoneClose[playerid]);
+    return 1;
+}
+public OnPlayerClickPlayerTextDraw(playerid, PlayerText:playertextid)
+{
+    if (playertextid == PhoneSpotify[playerid])
+    {
+        if (!HasMP3[playerid]) { SendClientMessage(playerid, COLOR_RED, "Compre um MP3 na loja para acessar o app de musica."); return 1; }
+        ShowPlayerDialog(playerid, DIALOG_PHONE_SPOTIFY, DIALOG_STYLE_INPUT, "Spotify BLUE - Pesquisa", "Digite o nome da musica ou artista:", "Buscar", "Voltar"); return 1;
+    }
+    if (playertextid == PhoneUber[playerid]) { SendClientMessage(playerid, COLOR_YELLOW, "Uber BLUE: aplicativo em desenvolvimento."); return 1; }
+    if (playertextid == PhoneWhats[playerid]) { SendClientMessage(playerid, COLOR_YELLOW, "WhatsApp BLUE: aplicativo em desenvolvimento."); return 1; }
+    if (playertextid == PhoneCall[playerid]) { SendClientMessage(playerid, COLOR_YELLOW, "Ligacoes BLUE: aplicativo em desenvolvimento."); return 1; }
+    if (playertextid == PhoneClose[playerid])
+    {
+        CancelSelectTextDraw(playerid); PlayerTextDrawHide(playerid, PhoneBG[playerid]); PlayerTextDrawHide(playerid, PhoneTitle[playerid]);
+        PlayerTextDrawHide(playerid, PhoneSpotify[playerid]); PlayerTextDrawHide(playerid, PhoneUber[playerid]); PlayerTextDrawHide(playerid, PhoneWhats[playerid]);
+        PlayerTextDrawHide(playerid, PhoneCall[playerid]); PlayerTextDrawHide(playerid, PhoneClose[playerid]); return 1;
+    }
+    return 0;
 }
