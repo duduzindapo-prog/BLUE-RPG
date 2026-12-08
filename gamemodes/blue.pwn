@@ -30,8 +30,12 @@ new JobActor, ShopActor;
 new bool:HasPhone[MAX_PLAYERS], bool:HasMP3[MAX_PLAYERS], bool:HasJBL[MAX_PLAYERS];
 new bool:RadioPlaying[MAX_PLAYERS];
 new PlayerText:PhoneBG[MAX_PLAYERS], PlayerText:PhoneTitle[MAX_PLAYERS], PlayerText:PhoneSpotify[MAX_PLAYERS], PlayerText:PhoneUber[MAX_PLAYERS], PlayerText:PhoneWhats[MAX_PLAYERS], PlayerText:PhoneCall[MAX_PLAYERS], PlayerText:PhoneClose[MAX_PLAYERS];
-new Float:JobRouteX[4][5] = {{1350.0,1420.0,1490.0,1560.0,1630.0},{1620.0,1680.0,1750.0,1810.0,1740.0},{2480.0,2420.0,2360.0,2300.0,2380.0},{1450.0,1510.0,1570.0,1630.0,1550.0}};
-new Float:JobRouteY[4][5] = {{-1750.0,-1710.0,-1680.0,-1720.0,-1780.0},{-1700.0,-1650.0,-1600.0,-1660.0,-1740.0},{-1660.0,-1590.0,-1530.0,-1600.0,-1710.0},{-1020.0,-1080.0,-1140.0,-1200.0,-1120.0}};
+new Float:JobRouteX[4][5] = {{2080.0,1960.0,1830.0,1710.0,1600.0},{2210.0,2300.0,2420.0,2510.0,2630.0},{2190.0,2100.0,1980.0,1880.0,1800.0},{1060.0,1200.0,1350.0,1500.0,1650.0}};
+new Float:JobRouteY[4][5] = {{-1770.0,-1780.0,-1850.0,-1880.0,-1810.0},{-2260.0,-2150.0,-2050.0,-1900.0,-1800.0},{-1970.0,-1900.0,-1880.0,-1970.0,-2050.0},{-1300.0,-1350.0,-1400.0,-1450.0,-1500.0}};
+new Float:JobSpawnX[4] = {2105.4,2160.0,2190.0,1060.0};
+new Float:JobSpawnY[4] = {-1806.5,-2260.0,-1970.0,-1350.0};
+new Float:JobSpawnZ[4] = {13.5,13.5,13.5,13.5};
+new Float:JobSpawnAngle[4] = {90.0,0.0,90.0,90.0};
 new bool:InsideCity[MAX_PLAYERS];
 new PlayerJob[MAX_PLAYERS], JobStep[MAX_PLAYERS], JobVehicle[MAX_PLAYERS];
 new OriginalSkin[MAX_PLAYERS], VehicleFuel[MAX_VEHICLES], HudTicks[MAX_PLAYERS];
@@ -68,9 +72,13 @@ public OnGameModeInit()
     Create3DTextLabel("CENTRAL DE EMPREGOS - Pressione F", COLOR_WHITE, 298.7850, 181.3721, 1008.0, 8.0, CITY_WORLD, 0);
     Create3DTextLabel("SAIDA - pressione N", COLOR_RED, 288.70, 169.70, 1008.0, 15.0, CITY_WORLD, 0);
     Create3DTextLabel("BLUE 24/7 - pressione N para entrar", COLOR_WHITE, 1352.3205, -1759.2500, 14.5, 15.0, 0, 0);
-    ShopActor = CreateActor(12, -26.0, -184.2, 1003.5469, 0.0);
+    ShopActor = CreateActor(12, -21.8990, -186.8148, 1003.5468, 180.0);
     SetActorVirtualWorld(ShopActor, SHOP_WORLD);
-    Create3DTextLabel("ATENDIMENTO 24/7 - pressione F", COLOR_WHITE, -26.0, -182.8, 1004.3, 8.0, SHOP_WORLD, 0);
+    Create3DTextLabel("ATENDIMENTO 24/7 - pressione F", COLOR_WHITE, -21.8990, -185.5, 1004.3, 8.0, SHOP_WORLD, 0);
+    Create3DTextLabel("BASE PIZZA - INICIO DAS ENTREGAS", COLOR_WHITE, 2105.4, -1806.5, 14.5, 18.0, 0, 0);
+    Create3DTextLabel("CENTRAL DE ENCOMENDAS", COLOR_WHITE, 2160.0, -2260.0, 14.5, 18.0, 0, 0);
+    Create3DTextLabel("GARAGEM DA COLETA DE LIXO", COLOR_WHITE, 2190.0, -1970.0, 14.5, 18.0, 0, 0);
+    Create3DTextLabel("TERMINAL DE ONIBUS - GARAGEM", COLOR_WHITE, 1060.0, -1350.0, 14.5, 18.0, 0, 0);
     print("[BLUE RPG] Gamemode iniciado sem plugins ou SQLite.");
     print("[BLUE RPG] Contas em arquivos locais de scriptfiles.");
     return 1;
@@ -111,6 +119,7 @@ public OnPlayerConnect(playerid)
     TextDrawTextSize(VehicleHud[playerid], 630.0, 0.0);
     TogglePlayerControllable(playerid, false);
     SetPlayerMapIcon(playerid, 0, 1481.0028, -1772.1364, 18.7890, 53, 0, MAPICON_LOCAL);
+    SetPlayerMapIcon(playerid, 1, 1352.3205, -1759.2500, 13.5078, 52, 0, MAPICON_GLOBAL);
     GetPlayerName(playerid, playerName, sizeof(playerName));
 
     SendClientMessage(playerid, COLOR_BLUE, "========================================");
@@ -199,7 +208,7 @@ public OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
         SendClientMessage(playerid, COLOR_WHITE, "Aproxime-se do NPC atras do balcao e pressione F para escolher seu trabalho.");
         return 1;
     }
-    if ((newkeys & KEY_SECONDARY_ATTACK) && GetPlayerInterior(playerid) == SHOP_INTERIOR && GetPlayerVirtualWorld(playerid) == SHOP_WORLD && IsPlayerInRangeOfPoint(playerid, 3.5, -26.0, -182.8, 1003.5469))
+    if ((newkeys & KEY_SECONDARY_ATTACK) && GetPlayerInterior(playerid) == SHOP_INTERIOR && GetPlayerVirtualWorld(playerid) == SHOP_WORLD && IsPlayerInRangeOfPoint(playerid, 3.5, -21.8990, -186.8148, 1003.5468))
     {
         ShowPlayerDialog(playerid, DIALOG_SHOP, DIALOG_STYLE_LIST, "BLUE 24/7 - Eletronicos", "Celular smartphone - $1.200\nMP3 Player - $500\nCaixa JBL - $800", "Comprar", "Sair"); return 1;
     }
@@ -465,6 +474,56 @@ public OnPlayerCommandText(playerid, cmdtext[])
         if (PlayerJob[playerid] == 0) { SendClientMessage(playerid, COLOR_RED, "Voce nao esta trabalhando."); return 1; }
         FinishJob(playerid, false); return 1;
     }
+    if (!strncmp(cmdtext, "/setmoney", 9, true) && (cmdtext[9] == ' ' || cmdtext[9] == EOS))
+    {
+        new params[64], targetText[16], amountText[16];
+        new split, targetid, amount;
+        if (!IsPlayerAdminBlue(playerid))
+        {
+            SendClientMessage(playerid, COLOR_RED, "Apenas o administrador lobo_blue pode usar este comando.");
+            return 1;
+        }
+        if (cmdtext[9] != ' ')
+        {
+            SendClientMessage(playerid, COLOR_YELLOW, "Uso: /setmoney [id] [valor]");
+            return 1;
+        }
+        strmid(params, cmdtext, 10, strlen(cmdtext), sizeof(params));
+        split = strfind(params, " ", true);
+        if (split == -1)
+        {
+            SendClientMessage(playerid, COLOR_YELLOW, "Uso: /setmoney [id] [valor]");
+            return 1;
+        }
+        strmid(targetText, params, 0, split, sizeof(targetText));
+        strmid(amountText, params, split + 1, strlen(params), sizeof(amountText));
+        if (!IsNumericString(targetText) || !IsNumericString(amountText))
+        {
+            SendClientMessage(playerid, COLOR_RED, "Use apenas numeros. Exemplo: /setmoney 0 50000");
+            return 1;
+        }
+        targetid = strval(targetText);
+        amount = strval(amountText);
+        if (targetid < 0 || targetid >= MAX_PLAYERS || !IsPlayerConnected(targetid) || !PlayerLogged[targetid])
+        {
+            SendClientMessage(playerid, COLOR_RED, "ID invalido ou jogador ainda nao autenticado.");
+            return 1;
+        }
+        if (amount < 0 || amount > 1000000000)
+        {
+            SendClientMessage(playerid, COLOR_RED, "O valor precisa ficar entre 0 e 1000000000.");
+            return 1;
+        }
+        ResetPlayerMoney(targetid);
+        GivePlayerMoney(targetid, amount);
+        new moneyMessage[128], targetName[MAX_PLAYER_NAME + 1];
+        GetPlayerName(targetid, targetName, sizeof(targetName));
+        format(moneyMessage, sizeof(moneyMessage), "Admin: voce definiu $%d para %s (ID %d).", amount, targetName, targetid);
+        SendClientMessage(playerid, COLOR_GREEN, moneyMessage);
+        format(moneyMessage, sizeof(moneyMessage), "Seu saldo foi ajustado para $%d pelo administrador.", amount);
+        SendClientMessage(targetid, COLOR_GREEN, moneyMessage);
+        return 1;
+    }
     if (!strcmp(cmdtext, "/blue", true))
     {
         SendClientMessage(playerid, COLOR_BLUE, "BLUE RPG | Brasil Ficticio | Versao 0.3.0");
@@ -577,36 +636,48 @@ public OnPlayerEnterCheckpoint(playerid)
 stock StartJob(playerid, jobid)
 {
     new model;
-    new Float:x, Float:y, Float:z = 14.0;
-    if (jobid == 1) { model = 448; x = 1340.0; y = -1759.0; }
-    else if (jobid == 2) { model = 482; x = 1360.0; y = -1759.0; }
-    else if (jobid == 3) { model = 408; x = 1380.0; y = -1759.0; }
-    else { model = 431; x = 1400.0; y = -1759.0; }
+    new Float:x, Float:y, Float:z, Float:angle;
+    if (jobid < 1 || jobid > 4) return 0;
+    if (jobid == 1) model = 448;
+    else if (jobid == 2) model = 482;
+    else if (jobid == 3) model = 408;
+    else model = 431;
+
+    x = JobSpawnX[jobid - 1];
+    y = JobSpawnY[jobid - 1];
+    z = JobSpawnZ[jobid - 1];
+    angle = JobSpawnAngle[jobid - 1];
+
     PlayerJob[playerid] = jobid;
     JobStep[playerid] = 0;
     if (jobid == 1) SetPlayerSkin(playerid, 155);
     else if (jobid == 2) SetPlayerSkin(playerid, 16);
     else if (jobid == 3) SetPlayerSkin(playerid, 27);
     else SetPlayerSkin(playerid, 61);
-    JobVehicle[playerid] = CreateVehicle(model, x, y, z, 90.0, 1, 1, -1);
+
+    // Cada profissao possui sua propria garagem/base fixa em Los Santos.
+    JobVehicle[playerid] = CreateVehicle(model, x, y, z, angle, 1, 1, -1);
     if (JobVehicle[playerid] == INVALID_VEHICLE_ID)
     {
         PlayerJob[playerid] = 0;
         SetPlayerSkin(playerid, OriginalSkin[playerid]);
-        SendClientMessage(playerid, COLOR_RED, "Nao foi possivel criar o veiculo. Tente novamente.");
+        SendClientMessage(playerid, COLOR_RED, "Nao foi possivel criar o veiculo na base do emprego.");
         return 1;
     }
+    SetVehicleVirtualWorld(JobVehicle[playerid], 0);
     VehicleFuel[JobVehicle[playerid]] = 100;
     SetPlayerInterior(playerid, 0);
     SetPlayerVirtualWorld(playerid, 0);
-    SetPlayerPos(playerid, x + 2.0, y, z + 0.5);
+    SetPlayerPos(playerid, x + 2.5, y, z + 0.5);
     PutPlayerInVehicle(playerid, JobVehicle[playerid], 0);
     InsideCity[playerid] = false;
-    SetPlayerCheckpoint(playerid, JobRouteX[jobid-1][0], JobRouteY[jobid-1][0], 14.0, 5.0);
-    if (jobid == 1) SendClientMessage(playerid, COLOR_GREEN, "Entregador de pizza: leve 5 pedidos. Pagamento: $350.");
-    else if (jobid == 2) SendClientMessage(playerid, COLOR_GREEN, "Entregador: complete 5 encomendas. Pagamento: $450.");
-    else if (jobid == 3) SendClientMessage(playerid, COLOR_GREEN, "Coletor: complete 5 coletas. Pagamento: $500.");
-    else SendClientMessage(playerid, COLOR_GREEN, "Motorista: complete 5 paradas. Pagamento: $600.");
+    SetPlayerCheckpoint(playerid, JobRouteX[jobid - 1][0], JobRouteY[jobid - 1][0], 13.5, 5.0);
+
+    if (jobid == 1) SendClientMessage(playerid, COLOR_GREEN, "PIZZA: base Well Stacked Pizza. Faça 5 entregas para receber $350.");
+    else if (jobid == 2) SendClientMessage(playerid, COLOR_GREEN, "ENCOMENDAS: base no deposito do porto. Faça 5 entregas para receber $450.");
+    else if (jobid == 3) SendClientMessage(playerid, COLOR_GREEN, "COLETA: garagem de limpeza urbana. Faça 5 coletas para receber $500.");
+    else SendClientMessage(playerid, COLOR_GREEN, "ONIBUS: terminal central. Cumpra 5 paradas para receber $600.");
+    SendClientMessage(playerid, COLOR_WHITE, "Siga os checkpoints em ordem. Use /cancelar para encerrar o expediente.");
     return 1;
 }
 
@@ -624,6 +695,16 @@ stock FinishJob(playerid, bool:completed)
     JobStep[playerid] = 0;
     SetPlayerSkin(playerid, OriginalSkin[playerid]);
     if (!completed) SendClientMessage(playerid, COLOR_RED, "Emprego cancelado. Sem pagamento.");
+    return 1;
+}
+
+stock IsNumericString(const value[])
+{
+    if (value[0] == EOS) return 0;
+    for (new i = 0; value[i] != EOS; i++)
+    {
+        if (value[i] < '0' || value[i] > '9') return 0;
+    }
     return 1;
 }
 
