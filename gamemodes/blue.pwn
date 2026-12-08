@@ -10,6 +10,7 @@
 #define DIALOG_ADMIN 1002
 #define DIALOG_JOBS 1003
 #define DIALOG_FORGOT 1004
+#define DIALOG_RESET 1005
 #define CITY_WORLD 77
 #define CITY_INTERIOR 3
 #define ADMIN_NAME "lobo_blue"
@@ -268,8 +269,48 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
     if (dialogid == DIALOG_FORGOT)
     {
         if (!response) Kick(playerid);
-        else ShowPlayerDialog(playerid, DIALOG_LOGIN, DIALOG_STYLE_PASSWORD,
-            "BLUE RPG - Login", "Digite sua senha. Se nao lembrar, escolha Esqueci.", "Entrar", "Esqueci");
+        else
+        {
+            GetPlayerName(playerid, playerName, sizeof(playerName));
+            if (!strcmp(playerName, ADMIN_NAME, true))
+                ShowPlayerDialog(playerid, DIALOG_RESET, DIALOG_STYLE_PASSWORD,
+                    "BLUE RPG - Nova senha", "Digite sua nova senha (4 a 32 caracteres):", "Salvar", "Cancelar");
+            else
+                ShowPlayerDialog(playerid, DIALOG_LOGIN, DIALOG_STYLE_PASSWORD,
+                    "BLUE RPG - Login", "Fale com um administrador para redefinir sua senha.", "Entrar", "Esqueci");
+        }
+        return 1;
+    }
+
+    if (dialogid == DIALOG_RESET)
+    {
+        if (!response)
+        {
+            ShowPlayerDialog(playerid, DIALOG_LOGIN, DIALOG_STYLE_PASSWORD,
+                "BLUE RPG - Login", "Digite sua senha. Se nao lembrar, escolha Esqueci.", "Entrar", "Esqueci");
+            return 1;
+        }
+        if (strlen(inputtext) < 4 || strlen(inputtext) > 32)
+        {
+            ShowPlayerDialog(playerid, DIALOG_RESET, DIALOG_STYLE_PASSWORD,
+                "BLUE RPG - Nova senha", "A senha precisa ter entre 4 e 32 caracteres. Tente novamente:", "Salvar", "Cancelar");
+            return 1;
+        }
+        GetPlayerName(playerid, playerName, sizeof(playerName));
+        if (strcmp(playerName, ADMIN_NAME, true) != 0) return Kick(playerid);
+        GetAccountPath(playerName, path, sizeof(path));
+        accountFile = fopen(path, io_write);
+        if (!accountFile)
+        {
+            SendClientMessage(playerid, COLOR_RED, "Nao foi possivel salvar a nova senha.");
+            Kick(playerid);
+            return 1;
+        }
+        fwrite(accountFile, inputtext);
+        fclose(accountFile);
+        PlayerLogged[playerid] = true;
+        SendClientMessage(playerid, COLOR_GREEN, "Senha redefinida! Login realizado com sucesso.");
+        SpawnPlayer(playerid);
         return 1;
     }
     if (dialogid == DIALOG_ADMIN)
