@@ -25,8 +25,8 @@ new bool:InsideCity[MAX_PLAYERS];
 new PlayerJob[MAX_PLAYERS], JobStep[MAX_PLAYERS], JobVehicle[MAX_PLAYERS];
 new OriginalSkin[MAX_PLAYERS], VehicleFuel[MAX_VEHICLES], HudTicks[MAX_PLAYERS];
 new Text:VehicleHud[MAX_PLAYERS];
-new Float:RouteX[3][5] = {{1040.0,1120.0,1210.0,1300.0,1180.0},{2700.0,2600.0,2490.0,2380.0,2500.0},{1770.0,1650.0,1530.0,1420.0,1580.0}};
-new Float:RouteY[3][5] = {{-1320.0,-1400.0,-1350.0,-1260.0,-1180.0},{-2400.0,-2320.0,-2450.0,-2530.0,-2600.0},{-1890.0,-1800.0,-1720.0,-1810.0,-1950.0}};
+new Float:RouteX[3][5] = {{1620.0,1680.0,1750.0,1810.0,1740.0},{2480.0,2420.0,2360.0,2300.0,2380.0},{1450.0,1510.0,1570.0,1630.0,1550.0}};
+new Float:RouteY[3][5] = {{-1700.0,-1650.0,-1600.0,-1660.0,-1740.0},{-1660.0,-1590.0,-1530.0,-1600.0,-1710.0},{-1020.0,-1080.0,-1140.0,-1200.0,-1120.0}};
 
 main()
 {
@@ -48,9 +48,14 @@ public OnGameModeInit()
     CityEntrancePickup = CreatePickup(1318, 1, 1481.0028, -1772.1364, 18.7890, 0);
     CityExitPickup = CreatePickup(1318, 1, 288.70, 169.70, 1007.17, CITY_WORLD);
     Create3DTextLabel("PREFEITURA BLUE", COLOR_RED, 1481.0028, -1772.1364, 20.0, 25.0, 0, 0);
-    JobActor = CreateActor(17, 288.7, 176.0, 1007.17, 180.0);
+    // Decoracao de Natal na area externa indicada pelo administrador.
+    CreateObject(19076, 1479.8259, -1674.1934, 14.0468, 0.0, 0.0, 0.0);
+    CreateObject(19054, 1477.9, -1674.2, 14.0468, 0.0, 0.0, 15.0);
+    CreateObject(19055, 1481.7, -1674.2, 14.0468, 0.0, 0.0, 330.0);
+    CreateObject(19056, 1479.8, -1676.1, 14.0468, 0.0, 0.0, 0.0);
+    JobActor = CreateActor(17, 298.7850, 181.3721, 1007.1718, 180.0);
     SetActorVirtualWorld(JobActor, CITY_WORLD);
-    Create3DTextLabel("CENTRAL DE EMPREGOS\\nPressione F", COLOR_WHITE, 288.7, 174.3, 1008.0, 8.0, CITY_WORLD, 0);
+    Create3DTextLabel("CENTRAL DE EMPREGOS - Pressione F", COLOR_WHITE, 298.7850, 181.3721, 1008.0, 8.0, CITY_WORLD, 0);
     Create3DTextLabel("SAIDA - pressione N", COLOR_RED, 288.70, 169.70, 1008.0, 15.0, CITY_WORLD, 0);
     print("[BLUE RPG] Gamemode iniciado sem plugins ou SQLite.");
     print("[BLUE RPG] Contas em arquivos locais de scriptfiles.");
@@ -170,11 +175,11 @@ public OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
             SendClientMessage(playerid, COLOR_RED, "Voce ja esta empregado. Termine sua rota antes de escolher outro trabalho.");
             return 1;
         }
-        if (IsPlayerInRangeOfPoint(playerid, 3.5, 288.7, 174.3, 1007.17))
+        if (IsPlayerInRangeOfPoint(playerid, 3.5, 298.7850, 181.3721, 1007.1718))
         {
             ShowPlayerDialog(playerid, DIALOG_JOBS, DIALOG_STYLE_LIST,
                 "Central de Empregos BLUE",
-                "Entregador - $500 por rota\\nColetor de lixo - $700 por rota\\nMotorista de onibus - $900 por rota",
+                "Entregador de Van - $500 por rota\nColetor de Lixo - $700 por rota\nMotorista de Onibus - $900 por rota",
                 "Selecionar", "Voltar");
             return 1;
         }
