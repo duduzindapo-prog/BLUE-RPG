@@ -99,6 +99,10 @@ public OnGameModeInit()
     Create3DTextLabel("MALETA - RETIRE SEU SERVICO", COLOR_YELLOW, 2160.0, -2260.0, 15.0, 12.0, 0, 0);
     Create3DTextLabel("MALETA - RETIRE SEU SERVICO", COLOR_YELLOW, 2190.0, -1970.0, 15.0, 12.0, 0, 0);
     Create3DTextLabel("MALETA - RETIRE SEU SERVICO", COLOR_YELLOW, 1060.0, -1350.0, 15.0, 12.0, 0, 0);
+    Create3DTextLabel("SETA - VEICULO DE SERVICO | F", COLOR_RED, 2110.4, -1803.5, 15.0, 12.0, 0, 0);
+    Create3DTextLabel("SETA - VEICULO DE SERVICO | F", COLOR_RED, 2165.0, -2257.0, 15.0, 12.0, 0, 0);
+    Create3DTextLabel("SETA - VEICULO DE SERVICO | F", COLOR_RED, 2195.0, -1967.0, 15.0, 12.0, 0, 0);
+    Create3DTextLabel("SETA - VEICULO DE SERVICO | F", COLOR_RED, 1065.0, -1347.0, 15.0, 12.0, 0, 0);
     print("[BLUE RPG] Gamemode iniciado sem plugins ou SQLite.");
     print("[BLUE RPG] Contas em arquivos locais de scriptfiles.");
     return 1;
@@ -227,6 +231,11 @@ public OnPlayerPickUpPickup(playerid, pickupid)
 
 public OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
 {
+    if ((newkeys & KEY_YES) && PlayerLogged[playerid])
+    {
+        if (InventoryVisible[playerid]) HideInventory(playerid); else ShowInventory(playerid);
+        return 1;
+    }
     if ((newkeys & KEY_SECONDARY_ATTACK) && PlayerLogged[playerid] && IsPlayerInRangeOfPoint(playerid, 3.5, 1488.0, -1767.5, 18.7890))
     {
         if (ScooterVehicle != INVALID_VEHICLE_ID)
@@ -552,6 +561,7 @@ public OnPlayerCommandText(playerid, cmdtext[])
         return 1;
     }
 
+    if (!strcmp(cmdtext, "/inv", true)) { ShowInventory(playerid); return 1; }
     if (!strcmp(cmdtext, "/cel", true))
     {
         if (!HasPhone[playerid]) { SendClientMessage(playerid, COLOR_RED, "Compre um celular na BLUE 24/7 primeiro."); return 1; }
@@ -902,7 +912,7 @@ stock DestroyPhoneInterface(playerid)
 {
     PlayerTextDrawDestroy(playerid, PhoneBG[playerid]); PlayerTextDrawDestroy(playerid, PhoneTitle[playerid]);
     PlayerTextDrawDestroy(playerid, PhoneSpotify[playerid]); PlayerTextDrawDestroy(playerid, PhoneUber[playerid]);
-    PlayerTextDrawDestroy(playerid, PhoneWhats[playerid]); PlayerTextDrawDestroy(playerid, PhoneCall[playerid]); PlayerTextDrawDestroy(playerid, PhoneClose[playerid]);
+    PlayerTextDrawDestroy(playerid, PhoneWhats[playerid]); PlayerTextDrawDestroy(playerid, PhoneCall[playerid]); PlayerTextDrawDestroy(playerid, PhoneClose[playerid]); PlayerTextDrawDestroy(playerid, PhoneOpen[playerid]);
     return 1;
 }
 public OnPlayerClickPlayerTextDraw(playerid, PlayerText:playertextid)
@@ -943,7 +953,7 @@ public OnPlayerClickPlayerTextDraw(playerid, PlayerText:playertextid)
 
 stock CreateInventoryInterface(playerid)
 {
-    InvButton[playerid] = CreatePlayerTextDraw(playerid, 500.0, 430.0, "INVENTARIO");
+    InvButton[playerid] = CreatePlayerTextDraw(playerid, 500.0, 430.0, "Y - INVENTARIO");
     PlayerTextDrawLetterSize(playerid, InvButton[playerid], 0.22, 1.0);
     PlayerTextDrawColor(playerid, InvButton[playerid], COLOR_WHITE);
     PlayerTextDrawUseBox(playerid, InvButton[playerid], 1);
