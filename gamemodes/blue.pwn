@@ -431,6 +431,12 @@ public OnPlayerCommandText(playerid, cmdtext[])
 }
 
 
+public OnVehicleSpawn(vehicleid)
+{
+    VehicleFuel[vehicleid] = 100;
+    return 1;
+}
+
 public OnPlayerStateChange(playerid, newstate, oldstate)
 {
     if (newstate == PLAYER_STATE_DRIVER || newstate == PLAYER_STATE_PASSENGER)
