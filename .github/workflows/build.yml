@@ -29,13 +29,23 @@ jobs:
           cp pawninclude/*.inc include/
           cp sampinclude/*.inc include/
 
+      - name: Instalar compilador Pawn
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y gcc gcc-multilib make cmake
+          git clone --depth 1 https://github.com/pawn-lang/compiler pawn-src
+          mkdir -p pawn-src/build
+          cd pawn-src/build
+          cmake ../source/compiler -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_C_FLAGS=-m32 -DCMAKE_BUILD_TYPE=Release
+          make -j$(nproc)
+          cd ../..
+          mkdir -p pawncc
+          cp pawn-src/build/pawncc pawncc/pawncc
+          chmod +x pawncc/pawncc
+
       - name: Compilar Pawn para SA-MP
-        uses: knryuu/pawn-compiler-action@v1
-        with:
-          input: build/gamemodes/blue.pwn
-          output: build/gamemodes/BLUE.amx
-          includes: include
-          source_url: https://github.com/pawn-lang/compiler
+        run: |
+          ./pawncc/pawncc build/gamemodes/blue.pwn -iinclude -obuild/gamemodes/BLUE.amx -d3
 
       - name: Verificar compilacao
         run: test -s build/gamemodes/BLUE.amx
