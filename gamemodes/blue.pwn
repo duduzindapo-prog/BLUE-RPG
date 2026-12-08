@@ -20,7 +20,7 @@ new bool:MapTeleportEnabled[MAX_PLAYERS];
 new Float:LastLocX[MAX_PLAYERS], Float:LastLocY[MAX_PLAYERS], Float:LastLocZ[MAX_PLAYERS];
 new bool:HasLastLoc[MAX_PLAYERS];
 new CityEntrancePickup, CityExitPickup;
-new JobActors[3];
+new JobActor;
 new bool:InsideCity[MAX_PLAYERS];
 new PlayerJob[MAX_PLAYERS], JobStep[MAX_PLAYERS], JobVehicle[MAX_PLAYERS];
 new Float:RouteX[3][5] = {{2120.0,2240.0,2380.0,2460.0,2320.0},{1950.0,1810.0,1680.0,1570.0,1450.0},{1260.0,1100.0,950.0,820.0,680.0}};
@@ -46,13 +46,9 @@ public OnGameModeInit()
     CityEntrancePickup = CreatePickup(1318, 1, 1481.0028, -1772.1364, 18.7890, 0);
     CityExitPickup = CreatePickup(1318, 1, 288.70, 169.70, 1007.17, CITY_WORLD);
     Create3DTextLabel("PREFEITURA BLUE", COLOR_RED, 1481.0028, -1772.1364, 20.0, 25.0, 0, 0);
-    JobActors[0] = CreateActor(17, 286.9, 173.4, 1007.17, 180.0);
-    JobActors[1] = CreateActor(17, 288.7, 173.4, 1007.17, 180.0);
-    JobActors[2] = CreateActor(17, 290.5, 173.4, 1007.17, 180.0);
-    for (new i = 0; i < 3; i++) SetActorVirtualWorld(JobActors[i], CITY_WORLD);
-    Create3DTextLabel("ENTREGADOR\\nPressione F", COLOR_WHITE, 286.9, 171.7, 1008.0, 8.0, CITY_WORLD, 0);
-    Create3DTextLabel("COLETOR DE LIXO\\nPressione F", COLOR_WHITE, 288.7, 171.7, 1008.0, 8.0, CITY_WORLD, 0);
-    Create3DTextLabel("MOTORISTA\\nPressione F", COLOR_WHITE, 290.5, 171.7, 1008.0, 8.0, CITY_WORLD, 0);
+    JobActor = CreateActor(17, 288.7, 173.4, 1007.17, 180.0);
+    SetActorVirtualWorld(JobActor, CITY_WORLD);
+    Create3DTextLabel("CENTRAL DE EMPREGOS\\nPressione F", COLOR_WHITE, 288.7, 171.7, 1008.0, 8.0, CITY_WORLD, 0);
     Create3DTextLabel("SAIDA - pressione N", COLOR_RED, 288.70, 169.70, 1008.0, 15.0, CITY_WORLD, 0);
     print("[BLUE RPG] Gamemode iniciado sem plugins ou SQLite.");
     print("[BLUE RPG] Contas em arquivos locais de scriptfiles.");
@@ -156,9 +152,7 @@ public OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
             SendClientMessage(playerid, COLOR_RED, "Voce ja esta empregado. Termine sua rota antes de escolher outro trabalho.");
             return 1;
         }
-        if (IsPlayerInRangeOfPoint(playerid, 2.2, 286.9, 171.7, 1007.17) ||
-            IsPlayerInRangeOfPoint(playerid, 2.2, 288.7, 171.7, 1007.17) ||
-            IsPlayerInRangeOfPoint(playerid, 2.2, 290.5, 171.7, 1007.17))
+        if (IsPlayerInRangeOfPoint(playerid, 2.5, 288.7, 171.7, 1007.17))
         {
             ShowPlayerDialog(playerid, DIALOG_JOBS, DIALOG_STYLE_LIST,
                 "Central de Empregos BLUE",
