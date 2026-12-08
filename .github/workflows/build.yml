@@ -1,0 +1,63 @@
+
+name: BLUE RPG - Compilacao Fase 1
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@v4
+
+      - name: Extrair ZIP
+        run: |
+          ZIP=$(find . -maxdepth 1 -iname '*.zip' | head -n 1)
+          test -n "$ZIP"
+          mkdir extracted
+          unzip -q "$ZIP" -d extracted
+
+          PWN=$(find extracted -type f -name '*.pwn' | head -n 1)
+          test -n "$PWN"
+
+          mkdir -p build/gamemodes build/scriptfiles
+          cp "$PWN" build/gamemodes/blue.pwn
+
+          CONFIG=$(find extracted -type f -name 'config.json' | head -n 1)
+          if [ -n "$CONFIG" ]; then
+            cp "$CONFIG" build/config.json
+          fi
+
+          SCRIPTS=$(find extracted -type d -name scriptfiles | head -n 1)
+          if [ -n "$SCRIPTS" ]; then
+            cp -r "$SCRIPTS/." build/scriptfiles/
+          fi
+
+      - name: Baixar includes open.mp
+        run: |
+          git clone --depth 1 https://github.com/openmultiplayer/omp-stdlib.git include
+
+      - name: Compilar Pawn
+        uses: knryuu/pawn-compiler-action@v1
+        with:
+          input: build/gamemodes/blue.pwn
+          output: build/gamemodes/blue.amx
+          includes: include
+
+      - name: Verificar compilacao
+        run: test -s build/gamemodes/blue.amx
+
+      - name: Disponibilizar servidor
+        uses: actions/upload-artifact@v4
+        with:
+          name: BLUE-RPG-Fase-1
+          path: build/
+          if-no-files-found: error
+          
