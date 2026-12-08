@@ -1,7 +1,6 @@
 #include <a_samp>
 
-#define BLUE_VERSION "0.2.0"
-
+#define BLUE_VERSION "0.3.0"
 #define COLOR_BLUE  0x3498DBFF
 #define COLOR_WHITE 0xFFFFFFFF
 #define COLOR_GREEN 0x2ECC71FF
@@ -9,11 +8,8 @@
 #define DIALOG_LOGIN 1000
 #define DIALOG_REGISTER 1001
 #define DIALOG_ADMIN 1002
-
 #define ADMIN_NAME "lobo_blue"
-#define PASSWORD_SALT "BLUE_RPG_LOCAL_SALT_2026"
 
-new DB:BlueDatabase;
 new bool:PlayerLogged[MAX_PLAYERS];
 new bool:MapTeleportEnabled[MAX_PLAYERS];
 new Float:LastLocX[MAX_PLAYERS], Float:LastLocY[MAX_PLAYERS], Float:LastLocZ[MAX_PLAYERS];
@@ -22,7 +18,7 @@ new bool:HasLastLoc[MAX_PLAYERS];
 main()
 {
     print("================================");
-    print("       BLUE RPG");
+    print("       BLUE RPG v0.3.0");
     print("    Brasil Ficticio");
     print("================================");
 }
@@ -35,22 +31,14 @@ public OnGameModeInit()
     SetNameTagDrawDistance(35.0);
     DisableInteriorEnterExits();
     EnableStuntBonusForAll(false);
-
-    AddPlayerClass(0, 1481.0254, -1771.2046, 18.7958, 0.0,
-        0, 0, 0, 0, 0, 0);
-
-    InitializeDatabase();
-    print("[BLUE RPG] Gamemode SA-MP iniciada.");
+    AddPlayerClass(0, 1481.0254, -1771.2046, 18.7958, 0.0, 0, 0, 0, 0, 0, 0);
+    print("[BLUE RPG] Gamemode iniciado sem plugins ou SQLite.");
+    print("[BLUE RPG] Contas em arquivos locais de scriptfiles.");
     return 1;
 }
 
 public OnGameModeExit()
 {
-    if (BlueDatabase != DB:0)
-    {
-        db_close(BlueDatabase);
-        BlueDatabase = DB:0;
-    }
     print("[BLUE RPG] Servidor encerrado.");
     return 1;
 }
@@ -58,40 +46,30 @@ public OnGameModeExit()
 public OnPlayerConnect(playerid)
 {
     new playerName[MAX_PLAYER_NAME + 1];
-    new query[256];
-    new DBResult:result;
+    new path[64];
 
     PlayerLogged[playerid] = false;
     MapTeleportEnabled[playerid] = false;
     HasLastLoc[playerid] = false;
     TogglePlayerControllable(playerid, false);
-
     GetPlayerName(playerid, playerName, sizeof(playerName));
+
     SendClientMessage(playerid, COLOR_BLUE, "========================================");
     SendClientMessage(playerid, COLOR_WHITE, "          BEM-VINDO AO BLUE RPG");
     SendClientMessage(playerid, COLOR_WHITE, "       Brasil Ficticio | Los Santos");
     SendClientMessage(playerid, COLOR_BLUE, "========================================");
 
-    if (BlueDatabase == DB:0)
-    {
-        SendClientMessage(playerid, COLOR_RED, "Banco de dados indisponivel. Avise a administracao.");
-        return 1;
-    }
-
-    format(query, sizeof(query), "SELECT password FROM players WHERE name='%s' LIMIT 1", playerName);
-    result = db_query(BlueDatabase, query);
-
-    if (db_num_rows(result) > 0)
+    GetAccountPath(playerName, path, sizeof(path));
+    if (fexist(path))
     {
         ShowPlayerDialog(playerid, DIALOG_LOGIN, DIALOG_STYLE_PASSWORD,
-            "BLUE RPG - Login", "Esta conta ja existe. Digite sua senha:", "Entrar", "Sair");
+            "BLUE RPG - Login", "Sua conta ja existe. Digite sua senha:", "Entrar", "Sair");
     }
     else
     {
         ShowPlayerDialog(playerid, DIALOG_REGISTER, DIALOG_STYLE_PASSWORD,
             "BLUE RPG - Registro", "Bem-vindo! Crie uma senha para registrar sua conta:", "Registrar", "Sair");
     }
-    db_free_result(result);
     return 1;
 }
 
@@ -100,8 +78,7 @@ public OnPlayerDisconnect(playerid, reason)
     new playerName[MAX_PLAYER_NAME + 1];
     new message[128];
     GetPlayerName(playerid, playerName, sizeof(playerName));
-    format(message, sizeof(message),
-        "[BLUE RPG] %s desconectou. Motivo: %d", playerName, reason);
+    format(message, sizeof(message), "[BLUE RPG] %s desconectou. Motivo: %d", playerName, reason);
     print(message);
     PlayerLogged[playerid] = false;
     MapTeleportEnabled[playerid] = false;
@@ -115,22 +92,20 @@ public OnPlayerSpawn(playerid)
         TogglePlayerControllable(playerid, false);
         return 1;
     }
-
     SetPlayerPos(playerid, 1481.0254, -1771.2046, 18.7958);
     SetPlayerFacingAngle(playerid, 0.0);
     SetCameraBehindPlayer(playerid);
     TogglePlayerControllable(playerid, true);
-    SendClientMessage(playerid, COLOR_GREEN,
-        "Voce chegou a Los Santos. Bem-vindo ao BLUE RPG!");
+    SendClientMessage(playerid, COLOR_GREEN, "Voce chegou a Los Santos. Bem-vindo ao BLUE RPG!");
     return 1;
 }
 
 public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
 {
     new playerName[MAX_PLAYER_NAME + 1];
-    new query[512];
-    new hash[65];
-    new DBResult:result;
+    new path[64];
+    new storedPassword[64];
+    new File:accountFile;
 
     if (dialogid == DIALOG_LOGIN || dialogid == DIALOG_REGISTER)
     {
@@ -146,35 +121,55 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
         }
 
         GetPlayerName(playerid, playerName, sizeof(playerName));
-        SHA256_PassHash(inputtext, PASSWORD_SALT, hash, sizeof(hash));
+        GetAccountPath(playerName, path, sizeof(path));
 
         if (dialogid == DIALOG_REGISTER)
         {
-            format(query, sizeof(query),
-                "INSERT INTO players (name, password) VALUES ('%s', '%s')",
-                playerName, hash);
-            result = db_query(BlueDatabase, query);
-            db_free_result(result);
+            if (fexist(path))
+            {
+                ShowPlayerDialog(playerid, DIALOG_LOGIN, DIALOG_STYLE_PASSWORD,
+                    "BLUE RPG - Login", "Essa conta ja existe. Digite sua senha:", "Entrar", "Sair");
+                return 1;
+            }
+            accountFile = fopen(path, io_write);
+            if (!accountFile)
+            {
+                SendClientMessage(playerid, COLOR_RED, "Nao foi possivel criar sua conta. Verifique scriptfiles.");
+                Kick(playerid);
+                return 1;
+            }
+            fwrite(accountFile, inputtext);
+            fclose(accountFile);
             PlayerLogged[playerid] = true;
             SendClientMessage(playerid, COLOR_GREEN, "Conta registrada com sucesso!");
             SpawnPlayer(playerid);
             return 1;
         }
 
-        format(query, sizeof(query),
-            "SELECT id FROM players WHERE name='%s' AND password='%s' LIMIT 1",
-            playerName, hash);
-        result = db_query(BlueDatabase, query);
-        if (db_num_rows(result) > 0)
+        if (!fexist(path))
+        {
+            ShowPlayerDialog(playerid, DIALOG_REGISTER, DIALOG_STYLE_PASSWORD,
+                "BLUE RPG - Registro", "Conta nao encontrada. Crie sua conta:", "Registrar", "Sair");
+            return 1;
+        }
+        accountFile = fopen(path, io_read);
+        if (!accountFile)
+        {
+            SendClientMessage(playerid, COLOR_RED, "Nao foi possivel ler sua conta.");
+            Kick(playerid);
+            return 1;
+        }
+        fread(accountFile, storedPassword, sizeof(storedPassword));
+        fclose(accountFile);
+        StripLineEnd(storedPassword);
+        if (!strcmp(storedPassword, inputtext, false))
         {
             PlayerLogged[playerid] = true;
-            db_free_result(result);
             SendClientMessage(playerid, COLOR_GREEN, "Login realizado com sucesso!");
             SpawnPlayer(playerid);
         }
         else
         {
-            db_free_result(result);
             ShowAuthDialog(playerid, DIALOG_LOGIN, "Senha incorreta. Tente novamente.");
         }
         return 1;
@@ -184,19 +179,14 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
     {
         if (!response) return 1;
         if (!IsPlayerAdminBlue(playerid)) return 1;
-
         switch (listitem)
         {
             case 0:
             {
                 MapTeleportEnabled[playerid] = true;
-                SendClientMessage(playerid, COLOR_GREEN,
-                    "Abra o mapa e clique no destino para teleportar.");
+                SendClientMessage(playerid, COLOR_GREEN, "Abra o mapa e clique no destino para teleportar.");
             }
-            case 1:
-            {
-                SaveCurrentLocation(playerid);
-            }
+            case 1: SaveCurrentLocation(playerid);
             case 2:
             {
                 if (HasLastLoc[playerid])
@@ -206,7 +196,7 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
                         LastLocX[playerid], LastLocY[playerid], LastLocZ[playerid]);
                     SendClientMessage(playerid, COLOR_WHITE, coords);
                 }
-                else SendClientMessage(playerid, COLOR_RED, "Nenhuma posicao marcada ainda. Use /setloc.");
+                else SendClientMessage(playerid, COLOR_RED, "Nenhuma posicao marcada. Use /setloc.");
             }
         }
         return 1;
@@ -237,17 +227,14 @@ public OnPlayerCommandText(playerid, cmdtext[])
         SendClientMessage(playerid, COLOR_RED, "Faca login primeiro.");
         return 1;
     }
-
     if (!strcmp(cmdtext, "/blue", true))
     {
-        SendClientMessage(playerid, COLOR_BLUE,
-            "BLUE RPG | Brasil Ficticio | Versao "BLUE_VERSION);
+        SendClientMessage(playerid, COLOR_BLUE, "BLUE RPG | Brasil Ficticio | Versao 0.3.0");
         return 1;
     }
     if (!strcmp(cmdtext, "/ajuda", true))
     {
-        SendClientMessage(playerid, COLOR_WHITE,
-            "Comandos: /blue, /ajuda. Administrador: /admin, /setloc.");
+        SendClientMessage(playerid, COLOR_WHITE, "Comandos: /blue, /ajuda. Administrador: /admin, /setloc, /getloc.");
         return 1;
     }
     if (!strcmp(cmdtext, "/admin", true))
@@ -257,8 +244,7 @@ public OnPlayerCommandText(playerid, cmdtext[])
             SendClientMessage(playerid, COLOR_RED, "Voce nao tem permissao.");
             return 1;
         }
-        ShowPlayerDialog(playerid, DIALOG_ADMIN, DIALOG_STYLE_LIST,
-            "BLUE RPG - Painel Admin",
+        ShowPlayerDialog(playerid, DIALOG_ADMIN, DIALOG_STYLE_LIST, "BLUE RPG - Painel Admin",
             "Teleportar clicando no mapa\nMarcar coordenadas desta posicao\nVer ultima coordenada marcada",
             "Selecionar", "Fechar");
         return 1;
@@ -293,6 +279,21 @@ public OnPlayerCommandText(playerid, cmdtext[])
     return 0;
 }
 
+stock GetAccountPath(const playerName[], path[], size)
+{
+    format(path, size, "BLUE_%s.txt", playerName);
+    return 1;
+}
+
+stock StripLineEnd(string[])
+{
+    new pos = strfind(string, "\r", true);
+    if (pos != -1) string[pos] = EOS;
+    pos = strfind(string, "\n", true);
+    if (pos != -1) string[pos] = EOS;
+    return 1;
+}
+
 stock ShowAuthDialog(playerid, dialogid, const errorMessage[])
 {
     if (dialogid == DIALOG_LOGIN)
@@ -319,32 +320,6 @@ stock SaveCurrentLocation(playerid)
     format(coords, sizeof(coords), "LOCAL SALVO: X %.4f | Y %.4f | Z %.4f",
         LastLocX[playerid], LastLocY[playerid], LastLocZ[playerid]);
     SendClientMessage(playerid, COLOR_GREEN, coords);
-    SendClientMessage(playerid, COLOR_WHITE, "Envie esses tres valores para ajustar esse local no mapa.");
-    return 1;
-}
-
-stock InitializeDatabase()
-{
-    new DBResult:result;
-    new query[512];
-
-    BlueDatabase = db_open("blue_rpg.db");
-    if (BlueDatabase == DB:0)
-    {
-        print("[BLUE RPG] Erro ao abrir banco SQLite.");
-        return 0;
-    }
-
-    query[0] = '\0';
-    strcat(query, "CREATE TABLE IF NOT EXISTS players (", sizeof(query));
-    strcat(query, "id INTEGER PRIMARY KEY AUTOINCREMENT,", sizeof(query));
-    strcat(query, "name TEXT NOT NULL UNIQUE,", sizeof(query));
-    strcat(query, "password TEXT NOT NULL,", sizeof(query));
-    strcat(query, "created_at TEXT DEFAULT CURRENT_TIMESTAMP);", sizeof(query));
-
-    result = db_query(BlueDatabase, query);
-    if (result != DBResult:0) db_free_result(result);
-
-    print("[BLUE RPG] Banco SQLite inicializado.");
+    SendClientMessage(playerid, COLOR_WHITE, "Envie esses valores para ajustar esse local no mapa.");
     return 1;
 }
