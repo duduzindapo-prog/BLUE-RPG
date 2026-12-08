@@ -11,6 +11,7 @@
 #define DIALOG_JOBS 1003
 #define DIALOG_FORGOT 1004
 #define DIALOG_RESET 1005
+#define DIALOG_SPAWNCHOICE 1009
 #define DIALOG_SHOP 1006
 #define DIALOG_PHONE_SPOTIFY 1007
 #define DIALOG_PHONE_RESULTS 1008
@@ -27,6 +28,10 @@ new Float:LastLocX[MAX_PLAYERS], Float:LastLocY[MAX_PLAYERS], Float:LastLocZ[MAX
 new bool:HasLastLoc[MAX_PLAYERS];
 new CityEntrancePickup, CityExitPickup;
 new JobActor, ShopActor;
+new JobBriefcasePickup[4], JobVehiclePickup[4];
+new bool:HasSavedPosition[MAX_PLAYERS];
+new Float:SavedX[MAX_PLAYERS], Float:SavedY[MAX_PLAYERS], Float:SavedZ[MAX_PLAYERS];
+new bool:AwaitSpawnChoice[MAX_PLAYERS];
 new bool:HasPhone[MAX_PLAYERS], bool:HasMP3[MAX_PLAYERS], bool:HasJBL[MAX_PLAYERS];
 new bool:RadioPlaying[MAX_PLAYERS];
 new PlayerText:PhoneBG[MAX_PLAYERS], PlayerText:PhoneTitle[MAX_PLAYERS], PlayerText:PhoneSpotify[MAX_PLAYERS], PlayerText:PhoneUber[MAX_PLAYERS], PlayerText:PhoneWhats[MAX_PLAYERS], PlayerText:PhoneCall[MAX_PLAYERS], PlayerText:PhoneClose[MAX_PLAYERS];
@@ -72,13 +77,22 @@ public OnGameModeInit()
     Create3DTextLabel("CENTRAL DE EMPREGOS - Pressione F", COLOR_WHITE, 298.7850, 181.3721, 1008.0, 8.0, CITY_WORLD, 0);
     Create3DTextLabel("SAIDA - pressione N", COLOR_RED, 288.70, 169.70, 1008.0, 15.0, CITY_WORLD, 0);
     Create3DTextLabel("BLUE 24/7 - pressione N para entrar", COLOR_WHITE, 1352.3205, -1759.2500, 14.5, 15.0, 0, 0);
-    ShopActor = CreateActor(12, -21.8990, -186.8148, 1003.5468, 180.0);
+    ShopActor = CreateActor(12, -21.8990, -186.8148, 1003.5468, 0.0);
     SetActorVirtualWorld(ShopActor, SHOP_WORLD);
     Create3DTextLabel("ATENDIMENTO 24/7 - pressione F", COLOR_WHITE, -21.8990, -185.5, 1004.3, 8.0, SHOP_WORLD, 0);
     Create3DTextLabel("BASE PIZZA - INICIO DAS ENTREGAS", COLOR_WHITE, 2105.4, -1806.5, 14.5, 18.0, 0, 0);
     Create3DTextLabel("CENTRAL DE ENCOMENDAS", COLOR_WHITE, 2160.0, -2260.0, 14.5, 18.0, 0, 0);
     Create3DTextLabel("GARAGEM DA COLETA DE LIXO", COLOR_WHITE, 2190.0, -1970.0, 14.5, 18.0, 0, 0);
     Create3DTextLabel("TERMINAL DE ONIBUS - GARAGEM", COLOR_WHITE, 1060.0, -1350.0, 14.5, 18.0, 0, 0);
+    for (new j = 0; j < 4; j++)
+    {
+        JobBriefcasePickup[j] = CreatePickup(1210, 1, JobSpawnX[j], JobSpawnY[j], JobSpawnZ[j], 0);
+        JobVehiclePickup[j] = CreatePickup(1318, 1, JobSpawnX[j] + 5.0, JobSpawnY[j] + 3.0, JobSpawnZ[j], 0);
+    }
+    Create3DTextLabel("MALETA - RETIRE SEU SERVICO", COLOR_YELLOW, 2105.4, -1806.5, 15.0, 12.0, 0, 0);
+    Create3DTextLabel("MALETA - RETIRE SEU SERVICO", COLOR_YELLOW, 2160.0, -2260.0, 15.0, 12.0, 0, 0);
+    Create3DTextLabel("MALETA - RETIRE SEU SERVICO", COLOR_YELLOW, 2190.0, -1970.0, 15.0, 12.0, 0, 0);
+    Create3DTextLabel("MALETA - RETIRE SEU SERVICO", COLOR_YELLOW, 1060.0, -1350.0, 15.0, 12.0, 0, 0);
     print("[BLUE RPG] Gamemode iniciado sem plugins ou SQLite.");
     print("[BLUE RPG] Contas em arquivos locais de scriptfiles.");
     return 1;
@@ -98,6 +112,8 @@ public OnPlayerConnect(playerid)
     PlayerLogged[playerid] = false;
     MapTeleportEnabled[playerid] = false;
     HasLastLoc[playerid] = false;
+    HasSavedPosition[playerid] = false;
+    AwaitSpawnChoice[playerid] = false;
     InsideCity[playerid] = false;
     PlayerJob[playerid] = 0;
     JobStep[playerid] = 0;
@@ -119,7 +135,7 @@ public OnPlayerConnect(playerid)
     TextDrawTextSize(VehicleHud[playerid], 630.0, 0.0);
     TogglePlayerControllable(playerid, false);
     SetPlayerMapIcon(playerid, 0, 1481.0028, -1772.1364, 18.7890, 53, 0, MAPICON_LOCAL);
-    SetPlayerMapIcon(playerid, 1, 1352.3205, -1759.2500, 13.5078, 52, 0, MAPICON_GLOBAL);
+    SetPlayerMapIcon(playerid, 1, 1352.3205, -1759.2500, 13.5078, 50, 0, MAPICON_GLOBAL);
     GetPlayerName(playerid, playerName, sizeof(playerName));
 
     SendClientMessage(playerid, COLOR_BLUE, "========================================");
@@ -146,6 +162,7 @@ public OnPlayerDisconnect(playerid, reason)
     new playerName[MAX_PLAYER_NAME + 1];
     new message[128];
     GetPlayerName(playerid, playerName, sizeof(playerName));
+    if (PlayerLogged[playerid] && GetPlayerInterior(playerid) == 0 && GetPlayerVirtualWorld(playerid) == 0) SavePlayerPosition(playerid);
     format(message, sizeof(message), "[BLUE RPG] %s desconectou. Motivo: %d", playerName, reason);
     print(message);
     PlayerLogged[playerid] = false;
@@ -170,7 +187,15 @@ public OnPlayerSpawn(playerid)
     SetPlayerFacingAngle(playerid, 0.0);
     SetCameraBehindPlayer(playerid);
     TogglePlayerControllable(playerid, true);
-    SendClientMessage(playerid, COLOR_GREEN, "Voce chegou a Los Santos. Bem-vindo ao BLUE RPG!");
+    if (AwaitSpawnChoice[playerid])
+    {
+        AwaitSpawnChoice[playerid] = false;
+        if (HasSavedPosition[playerid])
+            ShowPlayerDialog(playerid, DIALOG_SPAWNCHOICE, DIALOG_STYLE_MSGBOX, "BLUE RPG - Onde deseja voltar?", "Deseja voltar ao local onde saiu do servidor ou iniciar na Prefeitura?", "Ultimo local", "Prefeitura");
+        else
+            SendClientMessage(playerid, COLOR_GREEN, "Bem-vindo ao BLUE RPG! Voce iniciou na Prefeitura.");
+    }
+    else SendClientMessage(playerid, COLOR_GREEN, "Voce chegou a Los Santos. Bem-vindo ao BLUE RPG!");
     return 1;
 }
 
@@ -180,11 +205,27 @@ public OnPlayerPickUpPickup(playerid, pickupid)
     if (!PlayerLogged[playerid]) return 1;
     if (pickupid == CityEntrancePickup && !InsideCity[playerid])
         SendClientMessage(playerid, COLOR_WHITE, "PREFEITURA BLUE: pressione N para entrar.");
+    for (new j = 0; j < 4; j++)
+    {
+        if (pickupid == JobBriefcasePickup[j] && PlayerJob[playerid] == j + 1 && JobVehicle[playerid] == INVALID_VEHICLE_ID)
+            SendClientMessage(playerid, COLOR_YELLOW, "Servico confirmado! Siga ate a seta proxima para retirar o veiculo e iniciar a rota.");
+        if (pickupid == JobVehiclePickup[j] && PlayerJob[playerid] == j + 1 && JobVehicle[playerid] == INVALID_VEHICLE_ID)
+            SendClientMessage(playerid, COLOR_YELLOW, "Pressione F para retirar seu veiculo de trabalho.");
+    }
     return 1;
 }
 
 public OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
 {
+    if ((newkeys & KEY_SECONDARY_ATTACK) && PlayerJob[playerid] > 0 && JobVehicle[playerid] == INVALID_VEHICLE_ID)
+    {
+        new j = PlayerJob[playerid] - 1;
+        if (IsPlayerInRangeOfPoint(playerid, 3.5, JobSpawnX[j] + 5.0, JobSpawnY[j] + 3.0, JobSpawnZ[j]))
+        {
+            SpawnJobVehicle(playerid, PlayerJob[playerid]);
+            return 1;
+        }
+    }
     if ((newkeys & KEY_NO) && GetPlayerInterior(playerid) == 0 && IsPlayerInRangeOfPoint(playerid, 3.5, 1352.3205, -1759.2500, 13.5078))
     {
         SetPlayerInterior(playerid, SHOP_INTERIOR); SetPlayerVirtualWorld(playerid, SHOP_WORLD);
@@ -289,6 +330,7 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
             fclose(accountFile);
             PlayerLogged[playerid] = true;
             SendClientMessage(playerid, COLOR_GREEN, "Conta registrada com sucesso!");
+            AwaitSpawnChoice[playerid] = true;
             SpawnPlayer(playerid);
             return 1;
         }
@@ -313,6 +355,8 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
         {
             PlayerLogged[playerid] = true;
             SendClientMessage(playerid, COLOR_GREEN, "Login realizado com sucesso!");
+            HasSavedPosition[playerid] = LoadPlayerPosition(playerid);
+            AwaitSpawnChoice[playerid] = true;
             SpawnPlayer(playerid);
         }
         else
@@ -322,6 +366,21 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
         return 1;
     }
 
+    if (dialogid == DIALOG_SPAWNCHOICE)
+    {
+        if (response)
+        {
+            if (HasSavedPosition[playerid])
+            {
+                SetPlayerInterior(playerid, 0); SetPlayerVirtualWorld(playerid, 0);
+                SetPlayerPos(playerid, SavedX[playerid], SavedY[playerid], SavedZ[playerid] + 0.5);
+                SetPlayerFacingAngle(playerid, 0.0); SetCameraBehindPlayer(playerid);
+                SendClientMessage(playerid, COLOR_GREEN, "Voce voltou ao ultimo local salvo.");
+            }
+        }
+        else SendClientMessage(playerid, COLOR_GREEN, "Voce iniciou na Prefeitura BLUE.");
+        return 1;
+    }
     if (dialogid == DIALOG_JOBS)
     {
         if (response && InsideCity[playerid] && PlayerJob[playerid] == 0 && listitem >= 0 && listitem < 4) StartJob(playerid, listitem + 1);
@@ -408,6 +467,8 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
         fclose(accountFile);
         PlayerLogged[playerid] = true;
         SendClientMessage(playerid, COLOR_GREEN, "Senha redefinida! Login realizado com sucesso.");
+        HasSavedPosition[playerid] = LoadPlayerPosition(playerid);
+        AwaitSpawnChoice[playerid] = true;
         SpawnPlayer(playerid);
         return 1;
     }
@@ -635,49 +696,47 @@ public OnPlayerEnterCheckpoint(playerid)
 
 stock StartJob(playerid, jobid)
 {
-    new model;
-    new Float:x, Float:y, Float:z, Float:angle;
     if (jobid < 1 || jobid > 4) return 0;
-    if (jobid == 1) model = 448;
-    else if (jobid == 2) model = 482;
-    else if (jobid == 3) model = 408;
-    else model = 431;
-
-    x = JobSpawnX[jobid - 1];
-    y = JobSpawnY[jobid - 1];
-    z = JobSpawnZ[jobid - 1];
-    angle = JobSpawnAngle[jobid - 1];
-
     PlayerJob[playerid] = jobid;
     JobStep[playerid] = 0;
+    JobVehicle[playerid] = INVALID_VEHICLE_ID;
     if (jobid == 1) SetPlayerSkin(playerid, 155);
     else if (jobid == 2) SetPlayerSkin(playerid, 16);
     else if (jobid == 3) SetPlayerSkin(playerid, 27);
     else SetPlayerSkin(playerid, 61);
+    SetPlayerMapIcon(playerid, 2, JobSpawnX[jobid - 1], JobSpawnY[jobid - 1], JobSpawnZ[jobid - 1], 41, 0, MAPICON_GLOBAL);
+    SendClientMessage(playerid, COLOR_GREEN, "Emprego selecionado! Sua skin foi equipada automaticamente.");
+    SendClientMessage(playerid, COLOR_WHITE, "O local da base foi marcado no mapa. Va ate a maleta e depois siga a seta para retirar o veiculo.");
+    return 1;
+}
 
-    // Cada profissao possui sua propria garagem/base fixa em Los Santos.
+stock SpawnJobVehicle(playerid, jobid)
+{
+    new model;
+    new Float:x, Float:y, Float:z, Float:angle;
+    if (jobid < 1 || jobid > 4 || JobVehicle[playerid] != INVALID_VEHICLE_ID) return 0;
+    if (jobid == 1) model = 448;
+    else if (jobid == 2) model = 482;
+    else if (jobid == 3) model = 408;
+    else model = 431;
+    x = JobSpawnX[jobid - 1] + 5.0;
+    y = JobSpawnY[jobid - 1] + 3.0;
+    z = JobSpawnZ[jobid - 1];
+    angle = JobSpawnAngle[jobid - 1];
     JobVehicle[playerid] = CreateVehicle(model, x, y, z, angle, 1, 1, -1);
     if (JobVehicle[playerid] == INVALID_VEHICLE_ID)
     {
-        PlayerJob[playerid] = 0;
-        SetPlayerSkin(playerid, OriginalSkin[playerid]);
-        SendClientMessage(playerid, COLOR_RED, "Nao foi possivel criar o veiculo na base do emprego.");
-        return 1;
+        SendClientMessage(playerid, COLOR_RED, "Nao foi possivel liberar o veiculo. Tente novamente.");
+        return 0;
     }
     SetVehicleVirtualWorld(JobVehicle[playerid], 0);
     VehicleFuel[JobVehicle[playerid]] = 100;
-    SetPlayerInterior(playerid, 0);
-    SetPlayerVirtualWorld(playerid, 0);
-    SetPlayerPos(playerid, x + 2.5, y, z + 0.5);
     PutPlayerInVehicle(playerid, JobVehicle[playerid], 0);
-    InsideCity[playerid] = false;
     SetPlayerCheckpoint(playerid, JobRouteX[jobid - 1][0], JobRouteY[jobid - 1][0], 13.5, 5.0);
-
-    if (jobid == 1) SendClientMessage(playerid, COLOR_GREEN, "PIZZA: base Well Stacked Pizza. Faça 5 entregas para receber $350.");
-    else if (jobid == 2) SendClientMessage(playerid, COLOR_GREEN, "ENCOMENDAS: base no deposito do porto. Faça 5 entregas para receber $450.");
-    else if (jobid == 3) SendClientMessage(playerid, COLOR_GREEN, "COLETA: garagem de limpeza urbana. Faça 5 coletas para receber $500.");
-    else SendClientMessage(playerid, COLOR_GREEN, "ONIBUS: terminal central. Cumpra 5 paradas para receber $600.");
-    SendClientMessage(playerid, COLOR_WHITE, "Siga os checkpoints em ordem. Use /cancelar para encerrar o expediente.");
+    if (jobid == 1) SendClientMessage(playerid, COLOR_GREEN, "PIZZA: faca 5 entregas para receber $350.");
+    else if (jobid == 2) SendClientMessage(playerid, COLOR_GREEN, "ENCOMENDAS: faca 5 entregas para receber $450.");
+    else if (jobid == 3) SendClientMessage(playerid, COLOR_GREEN, "COLETA: faca 5 coletas para receber $500.");
+    else SendClientMessage(playerid, COLOR_GREEN, "ONIBUS: cumpra 5 paradas para receber $600.");
     return 1;
 }
 
@@ -693,6 +752,7 @@ stock FinishJob(playerid, bool:completed)
     }
     PlayerJob[playerid] = 0;
     JobStep[playerid] = 0;
+    RemovePlayerMapIcon(playerid, 2);
     SetPlayerSkin(playerid, OriginalSkin[playerid]);
     if (!completed) SendClientMessage(playerid, COLOR_RED, "Emprego cancelado. Sem pagamento.");
     return 1;
@@ -705,6 +765,27 @@ stock IsNumericString(const value[])
     {
         if (value[i] < '0' || value[i] > '9') return 0;
     }
+    return 1;
+}
+
+stock SavePlayerPosition(playerid)
+{
+    new name[MAX_PLAYER_NAME + 1], path[80], value[32], File:fp;
+    GetPlayerName(playerid, name, sizeof(name));
+    GetPlayerPos(playerid, SavedX[playerid], SavedY[playerid], SavedZ[playerid]);
+    format(path, sizeof(path), "BLUE_POSX_%s.txt", name); fp = fopen(path, io_write); if (fp) { format(value, sizeof(value), "%f", SavedX[playerid]); fwrite(fp, value); fclose(fp); }
+    format(path, sizeof(path), "BLUE_POSY_%s.txt", name); fp = fopen(path, io_write); if (fp) { format(value, sizeof(value), "%f", SavedY[playerid]); fwrite(fp, value); fclose(fp); }
+    format(path, sizeof(path), "BLUE_POSZ_%s.txt", name); fp = fopen(path, io_write); if (fp) { format(value, sizeof(value), "%f", SavedZ[playerid]); fwrite(fp, value); fclose(fp); }
+    return 1;
+}
+
+stock LoadPlayerPosition(playerid)
+{
+    new name[MAX_PLAYER_NAME + 1], path[80], value[32], File:fp;
+    GetPlayerName(playerid, name, sizeof(name));
+    format(path, sizeof(path), "BLUE_POSX_%s.txt", name); if (!fexist(path)) return 0; fp = fopen(path, io_read); if (!fp) return 0; fread(fp, value, sizeof(value)); fclose(fp); StripLineEnd(value); SavedX[playerid] = floatstr(value);
+    format(path, sizeof(path), "BLUE_POSY_%s.txt", name); if (!fexist(path)) return 0; fp = fopen(path, io_read); if (!fp) return 0; value[0] = EOS; fread(fp, value, sizeof(value)); fclose(fp); StripLineEnd(value); SavedY[playerid] = floatstr(value);
+    format(path, sizeof(path), "BLUE_POSZ_%s.txt", name); if (!fexist(path)) return 0; fp = fopen(path, io_read); if (!fp) return 0; value[0] = EOS; fread(fp, value, sizeof(value)); fclose(fp); StripLineEnd(value); SavedZ[playerid] = floatstr(value);
     return 1;
 }
 
