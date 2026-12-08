@@ -29,7 +29,7 @@ new CityEntrancePickup, CityExitPickup;
 new JobActor, ShopActor;
 new bool:HasPhone[MAX_PLAYERS], bool:HasMP3[MAX_PLAYERS], bool:HasJBL[MAX_PLAYERS];
 new PlayerText:PhoneBG[MAX_PLAYERS], PlayerText:PhoneTitle[MAX_PLAYERS], PlayerText:PhoneSpotify[MAX_PLAYERS], PlayerText:PhoneUber[MAX_PLAYERS], PlayerText:PhoneWhats[MAX_PLAYERS], PlayerText:PhoneCall[MAX_PLAYERS], PlayerText:PhoneClose[MAX_PLAYERS];
-new Float:JobJobRouteX[4][5] = {{1350.0,1420.0,1490.0,1560.0,1630.0},{1620.0,1680.0,1750.0,1810.0,1740.0},{2480.0,2420.0,2360.0,2300.0,2380.0},{1450.0,1510.0,1570.0,1630.0,1550.0}};
+new Float:JobRouteX[4][5] = {{1350.0,1420.0,1490.0,1560.0,1630.0},{1620.0,1680.0,1750.0,1810.0,1740.0},{2480.0,2420.0,2360.0,2300.0,2380.0},{1450.0,1510.0,1570.0,1630.0,1550.0}};
 new Float:JobJobRouteY[4][5] = {{-1750.0,-1710.0,-1680.0,-1720.0,-1780.0},{-1700.0,-1650.0,-1600.0,-1660.0,-1740.0},{-1660.0,-1590.0,-1530.0,-1600.0,-1710.0},{-1020.0,-1080.0,-1140.0,-1200.0,-1120.0}};
 new bool:InsideCity[MAX_PLAYERS];
 new PlayerJob[MAX_PLAYERS], JobStep[MAX_PLAYERS], JobVehicle[MAX_PLAYERS];
@@ -58,10 +58,10 @@ public OnGameModeInit()
     CityExitPickup = CreatePickup(1318, 1, 288.70, 169.70, 1007.17, CITY_WORLD);
     Create3DTextLabel("PREFEITURA BLUE", COLOR_RED, 1481.0028, -1772.1364, 20.0, 25.0, 0, 0);
     // Decoracao de Natal na area externa indicada pelo administrador.
-    CreateObject(19076, 1479.8259, -1674.1934, 12.95, 0.0, 0.0, 0.0);
-    CreateObject(19054, 1477.9, -1674.2, 13.05, 0.0, 0.0, 15.0);
-    CreateObject(19055, 1481.7, -1674.2, 13.05, 0.0, 0.0, 330.0);
-    CreateObject(19056, 1479.8, -1676.1, 13.05, 0.0, 0.0, 0.0);
+    CreateObject(19076, 1479.8259, -1674.1934, 13.35, 0.0, 0.0, 0.0);
+    CreateObject(19054, 1477.9, -1674.2, 13.45, 0.0, 0.0, 15.0);
+    CreateObject(19055, 1481.7, -1674.2, 13.45, 0.0, 0.0, 330.0);
+    CreateObject(19056, 1479.8, -1676.1, 13.45, 0.0, 0.0, 0.0);
     JobActor = CreateActor(17, 298.7850, 181.3721, 1007.1718, 180.0);
     SetActorVirtualWorld(JobActor, CITY_WORLD);
     Create3DTextLabel("CENTRAL DE EMPREGOS - Pressione F", COLOR_WHITE, 298.7850, 181.3721, 1008.0, 8.0, CITY_WORLD, 0);
@@ -572,6 +572,13 @@ stock StartJob(playerid, jobid)
     else if (jobid == 3) SetPlayerSkin(playerid, 27);
     else SetPlayerSkin(playerid, 61);
     JobVehicle[playerid] = CreateVehicle(model, x, y, z, 90.0, 1, 1, -1);
+    if (JobVehicle[playerid] == INVALID_VEHICLE_ID)
+    {
+        PlayerJob[playerid] = 0;
+        SetPlayerSkin(playerid, OriginalSkin[playerid]);
+        SendClientMessage(playerid, COLOR_RED, "Nao foi possivel criar o veiculo. Tente novamente.");
+        return 1;
+    }
     VehicleFuel[JobVehicle[playerid]] = 100;
     SetPlayerInterior(playerid, 0);
     SetPlayerVirtualWorld(playerid, 0);
@@ -683,7 +690,7 @@ public OnPlayerClickPlayerTextDraw(playerid, PlayerText:playertextid)
 {
     if (playertextid == PhoneSpotify[playerid])
     {
-        if (!HasMP3[playerid]) { SendClientMessage(playerid, COLOR_RED, "Compre um MP3 na loja para acessar o app de musica."); return 1; }
+        if (!HasPhone[playerid]) { SendClientMessage(playerid, COLOR_RED, "Voce precisa ter um celular."); return 1; }
         ShowPlayerDialog(playerid, DIALOG_PHONE_SPOTIFY, DIALOG_STYLE_INPUT, "Spotify BLUE - Pesquisa", "Digite o nome da musica ou artista:", "Buscar", "Voltar"); return 1;
     }
     if (playertextid == PhoneUber[playerid]) { SendClientMessage(playerid, COLOR_YELLOW, "Uber BLUE: aplicativo em desenvolvimento."); return 1; }
