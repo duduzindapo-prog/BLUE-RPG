@@ -21,9 +21,13 @@ jobs:
           mkdir -p build/scriptfiles
           cp gamemodes/blue.pwn build/gamemodes/blue.pwn
 
-      - name: Baixar includes SA-MP
+      - name: Baixar bibliotecas Pawn e SA-MP
         run: |
-          git clone --depth 1 https://github.com/pawn-lang/samp-stdlib.git include
+          git clone --depth 1 https://github.com/pawn-lang/pawn-stdlib.git pawninclude
+          git clone --depth 1 https://github.com/pawn-lang/samp-stdlib.git sampinclude
+          mkdir -p include
+          cp pawninclude/*.inc include/
+          cp sampinclude/*.inc include/
 
       - name: Compilar Pawn para SA-MP
         uses: knryuu/pawn-compiler-action@v1
