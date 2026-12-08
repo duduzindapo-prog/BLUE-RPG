@@ -35,7 +35,9 @@ new Float:SavedX[MAX_PLAYERS], Float:SavedY[MAX_PLAYERS], Float:SavedZ[MAX_PLAYE
 new bool:AwaitSpawnChoice[MAX_PLAYERS];
 new bool:HasPhone[MAX_PLAYERS], bool:HasMP3[MAX_PLAYERS], bool:HasJBL[MAX_PLAYERS];
 new bool:RadioPlaying[MAX_PLAYERS];
-new PlayerText:PhoneBG[MAX_PLAYERS], PlayerText:PhoneTitle[MAX_PLAYERS], PlayerText:PhoneSpotify[MAX_PLAYERS], PlayerText:PhoneUber[MAX_PLAYERS], PlayerText:PhoneWhats[MAX_PLAYERS], PlayerText:PhoneCall[MAX_PLAYERS], PlayerText:PhoneClose[MAX_PLAYERS];
+new PlayerText:PhoneBG[MAX_PLAYERS], PlayerText:PhoneTitle[MAX_PLAYERS], PlayerText:PhoneSpotify[MAX_PLAYERS], PlayerText:PhoneUber[MAX_PLAYERS], PlayerText:PhoneWhats[MAX_PLAYERS], PlayerText:PhoneCall[MAX_PLAYERS], PlayerText:PhoneClose[MAX_PLAYERS], PlayerText:PhoneOpen[MAX_PLAYERS];
+new PlayerText:InvButton[MAX_PLAYERS], PlayerText:InvBG[MAX_PLAYERS], PlayerText:InvHeader[MAX_PLAYERS], PlayerText:InvPlayerInfo[MAX_PLAYERS], PlayerText:InvCapacity[MAX_PLAYERS], PlayerText:InvTrade[MAX_PLAYERS], PlayerText:InvTabs[MAX_PLAYERS], PlayerText:InvClose[MAX_PLAYERS], PlayerText:InvSlots[MAX_PLAYERS][15];
+new bool:InventoryVisible[MAX_PLAYERS];
 new Float:JobRouteX[4][5] = {{2080.0,1960.0,1830.0,1710.0,1600.0},{2210.0,2300.0,2420.0,2510.0,2630.0},{2190.0,2100.0,1980.0,1880.0,1800.0},{1060.0,1200.0,1350.0,1500.0,1650.0}};
 new Float:JobRouteY[4][5] = {{-1770.0,-1780.0,-1850.0,-1880.0,-1810.0},{-2260.0,-2150.0,-2050.0,-1900.0,-1800.0},{-1970.0,-1900.0,-1880.0,-1970.0,-2050.0},{-1300.0,-1350.0,-1400.0,-1450.0,-1500.0}};
 new Float:JobSpawnX[4] = {2105.4,2160.0,2190.0,1060.0};
@@ -127,6 +129,7 @@ public OnPlayerConnect(playerid)
     HasPhone[playerid] = false; HasMP3[playerid] = false; HasJBL[playerid] = false;
     RadioPlaying[playerid] = false;
     CreatePhoneInterface(playerid);
+    CreateInventoryInterface(playerid);
     VehicleHud[playerid] = TextDrawCreate(475.0, 355.0, "BLUE MOTOR~n~KM/H: 0  |  GAS: 100%~n~DURABILIDADE: 100%");
     TextDrawLetterSize(VehicleHud[playerid], 0.22, 1.05);
     TextDrawColor(VehicleHud[playerid], COLOR_WHITE);
@@ -175,6 +178,7 @@ public OnPlayerDisconnect(playerid, reason)
     RadioPlaying[playerid] = false;
     TextDrawDestroy(VehicleHud[playerid]);
     DestroyPhoneInterface(playerid);
+    DestroyInventoryInterface(playerid);
     return 1;
 }
 
@@ -876,6 +880,8 @@ stock CreatePhoneInterface(playerid)
     PhoneWhats[playerid] = CreatePlayerTextDraw(playerid, 510.0, 335.0, "WHATSAPP");
     PhoneCall[playerid] = CreatePlayerTextDraw(playerid, 510.0, 360.0, "LIGACAO");
     PhoneClose[playerid] = CreatePlayerTextDraw(playerid, 590.0, 390.0, "FECHAR");
+    PhoneOpen[playerid] = CreatePlayerTextDraw(playerid, 435.0, 430.0, "CELULAR");
+    PlayerTextDrawLetterSize(playerid, PhoneOpen[playerid], 0.22, 1.0); PlayerTextDrawColor(playerid, PhoneOpen[playerid], COLOR_WHITE); PlayerTextDrawUseBox(playerid, PhoneOpen[playerid], 1); PlayerTextDrawBoxColor(playerid, PhoneOpen[playerid], 0x172B40DD); PlayerTextDrawTextSize(playerid, PhoneOpen[playerid], 490.0, 447.0); PlayerTextDrawSetSelectable(playerid, PhoneOpen[playerid], 1); PlayerTextDrawShow(playerid, PhoneOpen[playerid]);
     PlayerTextDrawTextSize(playerid, PhoneSpotify[playerid], 625.0, 303.0);
     PlayerTextDrawTextSize(playerid, PhoneUber[playerid], 625.0, 328.0);
     PlayerTextDrawTextSize(playerid, PhoneWhats[playerid], 625.0, 353.0);
@@ -901,6 +907,22 @@ stock DestroyPhoneInterface(playerid)
 }
 public OnPlayerClickPlayerTextDraw(playerid, PlayerText:playertextid)
 {
+    if (playertextid == InvButton[playerid]) { ShowInventory(playerid); return 1; }
+    if (playertextid == PhoneOpen[playerid]) { if (!HasPhone[playerid]) SendClientMessage(playerid, COLOR_RED, "Compre um celular na BLUE 24/7 primeiro."); else ShowPhoneInterface(playerid); return 1; }
+    if (playertextid == InvClose[playerid]) { HideInventory(playerid); return 1; }
+    if (playertextid == InvTrade[playerid]) { SendClientMessage(playerid, COLOR_YELLOW, "TRADE: sistema de trocas sera ativado em uma proxima atualizacao."); return 1; }
+    if (playertextid == InvTabs[playerid]) { SendClientMessage(playerid, COLOR_YELLOW, "Use GPS e VEICULOS pelos respectivos sistemas; outras abas estao em desenvolvimento."); return 1; }
+    for (new slot = 0; slot < 15; slot++)
+    {
+        if (playertextid == InvSlots[playerid][slot])
+        {
+            if (slot == 0 && HasPhone[playerid]) { SendClientMessage(playerid, COLOR_GREEN, "CELULAR: use o botao CELULAR para abrir."); ShowPhoneInterface(playerid); }
+            else if (slot == 1 && HasMP3[playerid]) SendClientMessage(playerid, COLOR_WHITE, "MP3 PLAYER: item adquirido.");
+            else if (slot == 2 && HasJBL[playerid]) SendClientMessage(playerid, COLOR_WHITE, "CAIXA JBL: item adquirido.");
+            else SendClientMessage(playerid, COLOR_YELLOW, "Este espaco esta vazio.");
+            return 1;
+        }
+    }
     if (playertextid == PhoneSpotify[playerid])
     {
         if (!HasPhone[playerid]) { SendClientMessage(playerid, COLOR_RED, "Voce precisa ter um celular."); return 1; }
@@ -916,4 +938,97 @@ public OnPlayerClickPlayerTextDraw(playerid, PlayerText:playertextid)
         PlayerTextDrawHide(playerid, PhoneCall[playerid]); PlayerTextDrawHide(playerid, PhoneClose[playerid]); return 1;
     }
     return 0;
+}
+
+
+stock CreateInventoryInterface(playerid)
+{
+    InvButton[playerid] = CreatePlayerTextDraw(playerid, 500.0, 430.0, "INVENTARIO");
+    PlayerTextDrawLetterSize(playerid, InvButton[playerid], 0.22, 1.0);
+    PlayerTextDrawColor(playerid, InvButton[playerid], COLOR_WHITE);
+    PlayerTextDrawUseBox(playerid, InvButton[playerid], 1);
+    PlayerTextDrawBoxColor(playerid, InvButton[playerid], 0x7A1717DD);
+    PlayerTextDrawTextSize(playerid, InvButton[playerid], 575.0, 447.0);
+    PlayerTextDrawSetSelectable(playerid, InvButton[playerid], 1);
+    PlayerTextDrawShow(playerid, InvButton[playerid]);
+
+    InvBG[playerid] = CreatePlayerTextDraw(playerid, 85.0, 65.0, "_");
+    PlayerTextDrawUseBox(playerid, InvBG[playerid], 1);
+    PlayerTextDrawBoxColor(playerid, InvBG[playerid], 0x080A0DEE);
+    PlayerTextDrawTextSize(playerid, InvBG[playerid], 555.0, 0.0);
+    PlayerTextDrawLetterSize(playerid, InvBG[playerid], 0.0, 29.0);
+
+    InvHeader[playerid] = CreatePlayerTextDraw(playerid, 95.0, 70.0, "BLUE INVENTARIO");
+    InvPlayerInfo[playerid] = CreatePlayerTextDraw(playerid, 100.0, 112.0, "NASCIMENTO~n~VIDA: 100  COLETE: 100~n~SKIN: 0~n~EQUIPAMENTOS");
+    InvCapacity[playerid] = CreatePlayerTextDraw(playerid, 290.0, 112.0, "INVENTARIO 22/75");
+    InvTrade[playerid] = CreatePlayerTextDraw(playerid, 480.0, 112.0, "TRADE");
+    InvTabs[playerid] = CreatePlayerTextDraw(playerid, 100.0, 370.0, "CONFIG   MENU BPS   LOJA VIP   GPS   VEICULOS   TITULOS");
+    InvClose[playerid] = CreatePlayerTextDraw(playerid, 500.0, 70.0, "FECHAR");
+    new PlayerText:labels[6];
+    labels[0] = InvHeader[playerid]; labels[1] = InvPlayerInfo[playerid]; labels[2] = InvCapacity[playerid];
+    labels[3] = InvTrade[playerid]; labels[4] = InvTabs[playerid]; labels[5] = InvClose[playerid];
+    for (new k = 0; k < 6; k++)
+    {
+        PlayerTextDrawFont(playerid, labels[k], 2);
+        PlayerTextDrawLetterSize(playerid, labels[k], 0.22, 1.0);
+        PlayerTextDrawColor(playerid, labels[k], COLOR_WHITE);
+        PlayerTextDrawSetOutline(playerid, labels[k], 1);
+    }
+    PlayerTextDrawColor(playerid, InvHeader[playerid], 0xE74C3CFF);
+    PlayerTextDrawTextSize(playerid, InvTrade[playerid], 525.0, 130.0);
+    PlayerTextDrawSetSelectable(playerid, InvTrade[playerid], 1);
+    PlayerTextDrawTextSize(playerid, InvTabs[playerid], 535.0, 390.0);
+    PlayerTextDrawSetSelectable(playerid, InvTabs[playerid], 1);
+    PlayerTextDrawTextSize(playerid, InvClose[playerid], 540.0, 88.0);
+    PlayerTextDrawSetSelectable(playerid, InvClose[playerid], 1);
+    for (new slot = 0; slot < 15; slot++)
+    {
+        new Float:x = 290.0 + float(slot % 5) * 49.0;
+        new Float:y = 155.0 + float(slot / 5) * 62.0;
+        InvSlots[playerid][slot] = CreatePlayerTextDraw(playerid, x, y, "VAZIO");
+        PlayerTextDrawFont(playerid, InvSlots[playerid][slot], 1);
+        PlayerTextDrawLetterSize(playerid, InvSlots[playerid][slot], 0.16, 0.9);
+        PlayerTextDrawColor(playerid, InvSlots[playerid][slot], COLOR_WHITE);
+        PlayerTextDrawUseBox(playerid, InvSlots[playerid][slot], 1);
+        PlayerTextDrawBoxColor(playerid, InvSlots[playerid][slot], 0x24272DDD);
+        PlayerTextDrawTextSize(playerid, InvSlots[playerid][slot], x + 43.0, y + 42.0);
+        PlayerTextDrawSetSelectable(playerid, InvSlots[playerid][slot], 1);
+    }
+    return 1;
+}
+stock ShowInventory(playerid)
+{
+    new Float:health, Float:armour, info[160];
+    GetPlayerHealth(playerid, health); GetPlayerArmour(playerid, armour);
+    format(info, sizeof(info), "NASCIMENTO~n~VIDA: %d  COLETE: %d~n~SKIN: %d~n~EQUIPAMENTOS", floatround(health), floatround(armour), GetPlayerSkin(playerid));
+    PlayerTextDrawSetString(playerid, InvPlayerInfo[playerid], info);
+    PlayerTextDrawSetString(playerid, InvSlots[playerid][0], HasPhone[playerid] ? "CELULAR" : "VAZIO");
+    PlayerTextDrawSetString(playerid, InvSlots[playerid][1], HasMP3[playerid] ? "MP3 PLAYER" : "VAZIO");
+    PlayerTextDrawSetString(playerid, InvSlots[playerid][2], HasJBL[playerid] ? "CAIXA JBL" : "VAZIO");
+    for (new slot = 0; slot < 15; slot++) PlayerTextDrawShow(playerid, InvSlots[playerid][slot]);
+    PlayerTextDrawShow(playerid, InvBG[playerid]); PlayerTextDrawShow(playerid, InvHeader[playerid]);
+    PlayerTextDrawShow(playerid, InvPlayerInfo[playerid]); PlayerTextDrawShow(playerid, InvCapacity[playerid]);
+    PlayerTextDrawShow(playerid, InvTrade[playerid]); PlayerTextDrawShow(playerid, InvTabs[playerid]); PlayerTextDrawShow(playerid, InvClose[playerid]);
+    InventoryVisible[playerid] = true;
+    SelectTextDraw(playerid, COLOR_RED);
+    return 1;
+}
+stock HideInventory(playerid)
+{
+    CancelSelectTextDraw(playerid);
+    PlayerTextDrawHide(playerid, InvBG[playerid]); PlayerTextDrawHide(playerid, InvHeader[playerid]);
+    PlayerTextDrawHide(playerid, InvPlayerInfo[playerid]); PlayerTextDrawHide(playerid, InvCapacity[playerid]);
+    PlayerTextDrawHide(playerid, InvTrade[playerid]); PlayerTextDrawHide(playerid, InvTabs[playerid]); PlayerTextDrawHide(playerid, InvClose[playerid]);
+    for (new slot = 0; slot < 15; slot++) PlayerTextDrawHide(playerid, InvSlots[playerid][slot]);
+    InventoryVisible[playerid] = false;
+    return 1;
+}
+stock DestroyInventoryInterface(playerid)
+{
+    PlayerTextDrawDestroy(playerid, InvButton[playerid]); PlayerTextDrawDestroy(playerid, InvBG[playerid]);
+    PlayerTextDrawDestroy(playerid, InvHeader[playerid]); PlayerTextDrawDestroy(playerid, InvPlayerInfo[playerid]);
+    PlayerTextDrawDestroy(playerid, InvCapacity[playerid]); PlayerTextDrawDestroy(playerid, InvTrade[playerid]);
+    PlayerTextDrawDestroy(playerid, InvTabs[playerid]); PlayerTextDrawDestroy(playerid, InvClose[playerid]);
+    for (new slot = 0; slot < 15; slot++) PlayerTextDrawDestroy(playerid, InvSlots[playerid][slot]);
+    return 1;
 }
