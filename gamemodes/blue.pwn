@@ -474,7 +474,7 @@ public OnPlayerCommandText(playerid, cmdtext[])
         if (PlayerJob[playerid] == 0) { SendClientMessage(playerid, COLOR_RED, "Voce nao esta trabalhando."); return 1; }
         FinishJob(playerid, false); return 1;
     }
-    if (!strncmp(cmdtext, "/setmoney", 9, true) && (cmdtext[9] == ' ' || cmdtext[9] == EOS))
+    if (strfind(cmdtext, "/setmoney", true) == 0 && (cmdtext[9] == ' ' || cmdtext[9] == EOS))
     {
         new params[64], targetText[16], amountText[16];
         new split, targetid, amount;
