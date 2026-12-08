@@ -23,8 +23,10 @@ new CityEntrancePickup, CityExitPickup;
 new JobActor;
 new bool:InsideCity[MAX_PLAYERS];
 new PlayerJob[MAX_PLAYERS], JobStep[MAX_PLAYERS], JobVehicle[MAX_PLAYERS];
-new Float:RouteX[3][5] = {{2120.0,2240.0,2380.0,2460.0,2320.0},{1950.0,1810.0,1680.0,1570.0,1450.0},{1260.0,1100.0,950.0,820.0,680.0}};
-new Float:RouteY[3][5] = {{-1780.0,-1660.0,-1780.0,-1900.0,-2020.0},{-1900.0,-1810.0,-1710.0,-1600.0,-1500.0},{-1300.0,-1200.0,-1100.0,-1000.0,-900.0}};
+new OriginalSkin[MAX_PLAYERS], VehicleFuel[MAX_VEHICLES], HudTicks[MAX_PLAYERS];
+new Text:VehicleHud[MAX_PLAYERS];
+new Float:RouteX[3][5] = {{1040.0,1120.0,1210.0,1300.0,1180.0},{2700.0,2600.0,2490.0,2380.0,2500.0},{1770.0,1650.0,1530.0,1420.0,1580.0}};
+new Float:RouteY[3][5] = {{-1320.0,-1400.0,-1350.0,-1260.0,-1180.0},{-2400.0,-2320.0,-2450.0,-2530.0,-2600.0},{-1890.0,-1800.0,-1720.0,-1810.0,-1950.0}};
 
 main()
 {
@@ -46,9 +48,9 @@ public OnGameModeInit()
     CityEntrancePickup = CreatePickup(1318, 1, 1481.0028, -1772.1364, 18.7890, 0);
     CityExitPickup = CreatePickup(1318, 1, 288.70, 169.70, 1007.17, CITY_WORLD);
     Create3DTextLabel("PREFEITURA BLUE", COLOR_RED, 1481.0028, -1772.1364, 20.0, 25.0, 0, 0);
-    JobActor = CreateActor(17, 288.7, 173.4, 1007.17, 180.0);
+    JobActor = CreateActor(17, 288.7, 176.0, 1007.17, 180.0);
     SetActorVirtualWorld(JobActor, CITY_WORLD);
-    Create3DTextLabel("CENTRAL DE EMPREGOS\\nPressione F", COLOR_WHITE, 288.7, 171.7, 1008.0, 8.0, CITY_WORLD, 0);
+    Create3DTextLabel("CENTRAL DE EMPREGOS\\nPressione F", COLOR_WHITE, 288.7, 174.3, 1008.0, 8.0, CITY_WORLD, 0);
     Create3DTextLabel("SAIDA - pressione N", COLOR_RED, 288.70, 169.70, 1008.0, 15.0, CITY_WORLD, 0);
     print("[BLUE RPG] Gamemode iniciado sem plugins ou SQLite.");
     print("[BLUE RPG] Contas em arquivos locais de scriptfiles.");
@@ -73,6 +75,18 @@ public OnPlayerConnect(playerid)
     PlayerJob[playerid] = 0;
     JobStep[playerid] = 0;
     JobVehicle[playerid] = INVALID_VEHICLE_ID;
+    OriginalSkin[playerid] = GetPlayerSkin(playerid);
+    HudTicks[playerid] = 0;
+    VehicleHud[playerid] = TextDrawCreate(475.0, 355.0, "BLUE MOTOR~n~KM/H: 0  |  GAS: 100%~n~DURABILIDADE: 100%");
+    TextDrawLetterSize(VehicleHud[playerid], 0.22, 1.05);
+    TextDrawColor(VehicleHud[playerid], COLOR_WHITE);
+    TextDrawSetOutline(VehicleHud[playerid], 1);
+    TextDrawBackgroundColor(VehicleHud[playerid], 0x071426CC);
+    TextDrawFont(VehicleHud[playerid], 1);
+    TextDrawSetProportional(VehicleHud[playerid], 1);
+    TextDrawUseBox(VehicleHud[playerid], 1);
+    TextDrawBoxColor(VehicleHud[playerid], 0x071426CC);
+    TextDrawTextSize(VehicleHud[playerid], 630.0, 0.0);
     TogglePlayerControllable(playerid, false);
     SetPlayerMapIcon(playerid, 0, 1481.0028, -1772.1364, 18.7890, 53, 0, MAPICON_LOCAL);
     GetPlayerName(playerid, playerName, sizeof(playerName));
@@ -105,6 +119,7 @@ public OnPlayerDisconnect(playerid, reason)
     print(message);
     PlayerLogged[playerid] = false;
     MapTeleportEnabled[playerid] = false;
+    TextDrawDestroy(VehicleHud[playerid]);
     return 1;
 }
 
@@ -130,6 +145,13 @@ public OnPlayerPickUpPickup(playerid, pickupid)
 {
     if (!PlayerLogged[playerid]) return 1;
     if (pickupid == CityEntrancePickup && !InsideCity[playerid])
+        SendClientMessage(playerid, COLOR_WHITE, "PREFEITURA BLUE: pressione N para entrar.");
+    return 1;
+}
+
+public OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
+{
+    if ((newkeys & KEY_NO) && !InsideCity[playerid] && IsPlayerInRangeOfPoint(playerid, 3.5, 1481.0028, -1772.1364, 18.7890))
     {
         SetPlayerInterior(playerid, CITY_INTERIOR);
         SetPlayerVirtualWorld(playerid, CITY_WORLD);
@@ -137,14 +159,10 @@ public OnPlayerPickUpPickup(playerid, pickupid)
         SetPlayerFacingAngle(playerid, 180.0);
         SetCameraBehindPlayer(playerid);
         InsideCity[playerid] = true;
-        SendClientMessage(playerid, COLOR_GREEN, "Bem-vindo a Prefeitura BLUE. Para sair, fique no circulo e pressione N.");
-        SendClientMessage(playerid, COLOR_WHITE, "Aproxime-se de um atendente e pressione F para escolher seu trabalho.");
+        SendClientMessage(playerid, COLOR_GREEN, "Bem-vindo a Prefeitura BLUE. Para sair, pressione N perto da saida.");
+        SendClientMessage(playerid, COLOR_WHITE, "Aproxime-se do NPC atras do balcao e pressione F para escolher seu trabalho.");
+        return 1;
     }
-    return 1;
-}
-
-public OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
-{
     if ((newkeys & KEY_SECONDARY_ATTACK) && InsideCity[playerid])
     {
         if (PlayerJob[playerid] != 0)
@@ -152,7 +170,7 @@ public OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
             SendClientMessage(playerid, COLOR_RED, "Voce ja esta empregado. Termine sua rota antes de escolher outro trabalho.");
             return 1;
         }
-        if (IsPlayerInRangeOfPoint(playerid, 2.5, 288.7, 171.7, 1007.17))
+        if (IsPlayerInRangeOfPoint(playerid, 3.5, 288.7, 174.3, 1007.17))
         {
             ShowPlayerDialog(playerid, DIALOG_JOBS, DIALOG_STYLE_LIST,
                 "Central de Empregos BLUE",
@@ -413,6 +431,40 @@ public OnPlayerCommandText(playerid, cmdtext[])
 }
 
 
+public OnPlayerStateChange(playerid, newstate, oldstate)
+{
+    if (newstate == PLAYER_STATE_DRIVER || newstate == PLAYER_STATE_PASSENGER)
+        TextDrawShowForPlayer(playerid, VehicleHud[playerid]);
+    else
+        TextDrawHideForPlayer(playerid, VehicleHud[playerid]);
+    return 1;
+}
+
+public OnPlayerUpdate(playerid)
+{
+    new vehicleid, Float:vx, Float:vy, Float:vz, Float:health, speed, fuel, durability;
+    new panel[144];
+    if (!PlayerLogged[playerid] || GetPlayerState(playerid) != PLAYER_STATE_DRIVER) return 1;
+    vehicleid = GetPlayerVehicleID(playerid);
+    if (vehicleid == INVALID_VEHICLE_ID) return 1;
+    GetVehicleVelocity(vehicleid, vx, vy, vz);
+    speed = floatround(floatsqroot(vx*vx + vy*vy + vz*vz) * 180.0);
+    HudTicks[playerid]++;
+    if (HudTicks[playerid] >= 100)
+    {
+        HudTicks[playerid] = 0;
+        if (speed > 5 && VehicleFuel[vehicleid] > 0) VehicleFuel[vehicleid]--;
+    }
+    fuel = VehicleFuel[vehicleid];
+    GetVehicleHealth(vehicleid, health);
+    durability = floatround(health / 10.0);
+    if (durability > 100) durability = 100;
+    format(panel, sizeof(panel), "BLUE MOTOR~n~KM/H: %d  |  GAS: %d%%~n~DURABILIDADE: %d%%", speed, fuel, durability);
+    TextDrawSetString(VehicleHud[playerid], panel);
+    if (fuel == 0) SetVehicleVelocity(vehicleid, 0.0, 0.0, 0.0);
+    return 1;
+}
+
 public OnPlayerEnterCheckpoint(playerid)
 {
     if (PlayerJob[playerid] == 0) return 1;
@@ -433,12 +485,16 @@ stock StartJob(playerid, jobid)
 {
     new model;
     new Float:x = 1488.0, Float:y = -1738.0, Float:z = 13.5;
-    if (jobid == 1) model = 482;
-    else if (jobid == 2) { model = 408; x = 1498.0; }
-    else { model = 431; x = 1508.0; }
+    if (jobid == 1) { model = 482; x = 1090.0; y = -1350.0; }
+    else if (jobid == 2) { model = 408; x = 2740.0; y = -2450.0; }
+    else { model = 431; x = 1775.0; y = -1895.0; }
     PlayerJob[playerid] = jobid;
     JobStep[playerid] = 0;
+    if (jobid == 1) SetPlayerSkin(playerid, 16);
+    else if (jobid == 2) SetPlayerSkin(playerid, 27);
+    else SetPlayerSkin(playerid, 61);
     JobVehicle[playerid] = CreateVehicle(model, x, y, z, 90.0, 1, 1, -1);
+    VehicleFuel[JobVehicle[playerid]] = 100;
     SetPlayerInterior(playerid, 0);
     SetPlayerVirtualWorld(playerid, 0);
     SetPlayerPos(playerid, x + 2.0, y, z);
@@ -456,12 +512,14 @@ stock FinishJob(playerid, bool:completed)
     DisablePlayerCheckpoint(playerid);
     if (JobVehicle[playerid] != INVALID_VEHICLE_ID)
     {
+        TextDrawHideForPlayer(playerid, VehicleHud[playerid]);
         RemovePlayerFromVehicle(playerid);
         DestroyVehicle(JobVehicle[playerid]);
         JobVehicle[playerid] = INVALID_VEHICLE_ID;
     }
     PlayerJob[playerid] = 0;
     JobStep[playerid] = 0;
+    SetPlayerSkin(playerid, OriginalSkin[playerid]);
     if (!completed) SendClientMessage(playerid, COLOR_RED, "Emprego cancelado. Sem pagamento.");
     return 1;
 }
