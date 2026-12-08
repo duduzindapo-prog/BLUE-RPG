@@ -71,8 +71,8 @@ public OnGameModeInit()
     CityEntrancePickup = CreatePickup(1318, 1, 1481.0028, -1772.1364, 18.7890, 0);
     CityExitPickup = CreatePickup(1318, 1, 288.70, 169.70, 1007.17, CITY_WORLD);
     Create3DTextLabel("PREFEITURA BLUE", COLOR_RED, 1481.0028, -1772.1364, 20.0, 25.0, 0, 0);
-    ScooterPickup = CreatePickup(1318, 1, 1488.0, -1767.5, 18.7890, 0);
-    Create3DTextLabel("SCOOTER GRATUITA - PRESSIONE F", COLOR_YELLOW, 1488.0, -1767.5, 20.0, 15.0, 0, 0);
+    ScooterPickup = CreatePickup(1318, 1, 1501.3404, -1744.9415, 13.5468, 0);
+    Create3DTextLabel("SCOOTER GRATUITA - PRESSIONE F | UNICA NO SERVIDOR", COLOR_YELLOW, 1501.3404, -1744.9415, 15.0, 15.0, 0, 0);
     // Decoracao de Natal na area externa indicada pelo administrador.
     CreateObject(19076, 1479.8259, -1674.1934, 13.35, 0.0, 0.0, 0.0);
     CreateObject(19054, 1477.9, -1674.2, 13.45, 0.0, 0.0, 15.0);
@@ -147,6 +147,7 @@ public OnPlayerConnect(playerid)
     TogglePlayerControllable(playerid, false);
     SetPlayerMapIcon(playerid, 0, 1481.0028, -1772.1364, 18.7890, 53, 0, MAPICON_LOCAL);
     SetPlayerMapIcon(playerid, 1, 1352.3205, -1759.2500, 13.5078, 50, 0, MAPICON_GLOBAL);
+    SetPlayerMapIcon(playerid, 3, 1501.3404, -1744.9415, 13.5468, 55, 0, MAPICON_GLOBAL);
     GetPlayerName(playerid, playerName, sizeof(playerName));
 
     SendClientMessage(playerid, COLOR_BLUE, "========================================");
@@ -173,7 +174,7 @@ public OnPlayerDisconnect(playerid, reason)
     new playerName[MAX_PLAYER_NAME + 1];
     new message[128];
     GetPlayerName(playerid, playerName, sizeof(playerName));
-    if (PlayerLogged[playerid] && GetPlayerInterior(playerid) == 0 && GetPlayerVirtualWorld(playerid) == 0) SavePlayerPosition(playerid);
+    if (PlayerLogged[playerid]) { SavePlayerMoney(playerid); if (GetPlayerInterior(playerid) == 0 && GetPlayerVirtualWorld(playerid) == 0) SavePlayerPosition(playerid); }
     format(message, sizeof(message), "[BLUE RPG] %s desconectou. Motivo: %d", playerName, reason);
     print(message);
     PlayerLogged[playerid] = false;
@@ -203,11 +204,12 @@ public OnPlayerSpawn(playerid)
     {
         AwaitSpawnChoice[playerid] = false;
         if (HasSavedPosition[playerid])
-            ShowPlayerDialog(playerid, DIALOG_SPAWNCHOICE, DIALOG_STYLE_MSGBOX, "BLUE RPG - Onde deseja voltar?", "Deseja voltar ao local onde saiu do servidor ou iniciar na Prefeitura?", "Ultimo local", "Prefeitura");
+            ShowPlayerDialog(playerid, DIALOG_SPAWNCHOICE, DIALOG_STYLE_MSGBOX, "BLUE RPG - Escolha seu local", "Deseja voltar ao ultimo local onde saiu ou comecar na Prefeitura?", "Ultimo local", "Prefeitura");
         else
-            SendClientMessage(playerid, COLOR_GREEN, "Bem-vindo ao BLUE RPG! Voce iniciou na Prefeitura.");
+            ShowPlayerDialog(playerid, DIALOG_SPAWNCHOICE, DIALOG_STYLE_MSGBOX, "BLUE RPG - Escolha seu local", "Esta conta ainda nao tem um local anterior salvo. Deseja iniciar na Prefeitura?", "Prefeitura", "Prefeitura");
     }
     else SendClientMessage(playerid, COLOR_GREEN, "Voce chegou a Los Santos. Bem-vindo ao BLUE RPG!");
+    SelectTextDraw(playerid, COLOR_RED);
     return 1;
 }
 
@@ -236,14 +238,14 @@ public OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
         if (InventoryVisible[playerid]) HideInventory(playerid); else ShowInventory(playerid);
         return 1;
     }
-    if ((newkeys & KEY_SECONDARY_ATTACK) && PlayerLogged[playerid] && IsPlayerInRangeOfPoint(playerid, 3.5, 1488.0, -1767.5, 18.7890))
+    if ((newkeys & KEY_SECONDARY_ATTACK) && PlayerLogged[playerid] && IsPlayerInRangeOfPoint(playerid, 3.5, 1501.3404, -1744.9415, 13.5468))
     {
         if (ScooterVehicle != INVALID_VEHICLE_ID)
         {
             SendClientMessage(playerid, COLOR_RED, "A unica scooter ja esta no mundo. Aguarde ela ser destruida.");
             return 1;
         }
-        ScooterVehicle = CreateVehicle(462, 1491.0, -1767.5, 18.7890, 90.0, 1, 1, -1);
+        ScooterVehicle = CreateVehicle(462, 1501.3404, -1744.9415, 13.5468, 90.0, 1, 1, -1);
         if (ScooterVehicle == INVALID_VEHICLE_ID)
         {
             SendClientMessage(playerid, COLOR_RED, "Nao foi possivel criar a scooter.");
@@ -365,7 +367,9 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
             fwrite(accountFile, inputtext);
             fclose(accountFile);
             PlayerLogged[playerid] = true;
-            SendClientMessage(playerid, COLOR_GREEN, "Conta registrada com sucesso!");
+            ResetPlayerMoney(playerid); GivePlayerMoney(playerid, 5000); SavePlayerMoney(playerid);
+            SendClientMessage(playerid, COLOR_GREEN, "Conta registrada! Saldo inicial: $5000.");
+            HasSavedPosition[playerid] = LoadPlayerPosition(playerid);
             AwaitSpawnChoice[playerid] = true;
             SpawnPlayer(playerid);
             return 1;
@@ -390,6 +394,7 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
         if (!strcmp(storedPassword, inputtext, false))
         {
             PlayerLogged[playerid] = true;
+            LoadPlayerMoney(playerid);
             SendClientMessage(playerid, COLOR_GREEN, "Login realizado com sucesso!");
             HasSavedPosition[playerid] = LoadPlayerPosition(playerid);
             AwaitSpawnChoice[playerid] = true;
@@ -404,15 +409,12 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
 
     if (dialogid == DIALOG_SPAWNCHOICE)
     {
-        if (response)
+        if (response && HasSavedPosition[playerid])
         {
-            if (HasSavedPosition[playerid])
-            {
-                SetPlayerInterior(playerid, 0); SetPlayerVirtualWorld(playerid, 0);
-                SetPlayerPos(playerid, SavedX[playerid], SavedY[playerid], SavedZ[playerid] + 0.5);
-                SetPlayerFacingAngle(playerid, 0.0); SetCameraBehindPlayer(playerid);
-                SendClientMessage(playerid, COLOR_GREEN, "Voce voltou ao ultimo local salvo.");
-            }
+            SetPlayerInterior(playerid, 0); SetPlayerVirtualWorld(playerid, 0);
+            SetPlayerPos(playerid, SavedX[playerid], SavedY[playerid], SavedZ[playerid] + 0.5);
+            SetPlayerFacingAngle(playerid, 0.0); SetCameraBehindPlayer(playerid);
+            SendClientMessage(playerid, COLOR_GREEN, "Voce voltou ao ultimo local salvo.");
         }
         else SendClientMessage(playerid, COLOR_GREEN, "Voce iniciou na Prefeitura BLUE.");
         return 1;
@@ -429,7 +431,7 @@ public OnDialogResponse(playerid, dialogid, response, listitem, inputtext[])
         if (listitem < 0 || listitem > 2) return 1;
         if (GetPlayerMoney(playerid) < price) { SendClientMessage(playerid, COLOR_RED, "Dinheiro insuficiente. Trabalhe para conseguir."); return 1; }
         if ((listitem == 0 && HasPhone[playerid]) || (listitem == 1 && HasMP3[playerid]) || (listitem == 2 && HasJBL[playerid])) { SendClientMessage(playerid, COLOR_RED, "Voce ja possui esse item."); return 1; }
-        GivePlayerMoney(playerid, -price);
+        GivePlayerMoney(playerid, -price); SavePlayerMoney(playerid);
         if (listitem == 0) HasPhone[playerid] = true; else if (listitem == 1) HasMP3[playerid] = true; else HasJBL[playerid] = true;
         SendClientMessage(playerid, COLOR_GREEN, "Compra realizada! Item adicionado ao inventario desta sessao."); return 1;
     }
@@ -613,7 +615,7 @@ public OnPlayerCommandText(playerid, cmdtext[])
             return 1;
         }
         ResetPlayerMoney(targetid);
-        GivePlayerMoney(targetid, amount);
+        GivePlayerMoney(targetid, amount); SavePlayerMoney(targetid);
         new moneyMessage[128], targetName[MAX_PLAYER_NAME + 1];
         GetPlayerName(targetid, targetName, sizeof(targetName));
         format(moneyMessage, sizeof(moneyMessage), "Admin: voce definiu $%d para %s (ID %d).", amount, targetName, targetid);
@@ -728,6 +730,7 @@ public OnPlayerEnterCheckpoint(playerid)
     if (JobStep[playerid] >= 5)
     {
         GivePlayerMoney(playerid, PlayerJob[playerid] == 1 ? 350 : (PlayerJob[playerid] == 2 ? 450 : (PlayerJob[playerid] == 3 ? 500 : 600)));
+        SavePlayerMoney(playerid);
         SendClientMessage(playerid, COLOR_GREEN, "Rota concluida! Pagamento recebido.");
         FinishJob(playerid, true);
         return 1;
@@ -945,7 +948,7 @@ public OnPlayerClickPlayerTextDraw(playerid, PlayerText:playertextid)
     {
         CancelSelectTextDraw(playerid); PlayerTextDrawHide(playerid, PhoneBG[playerid]); PlayerTextDrawHide(playerid, PhoneTitle[playerid]);
         PlayerTextDrawHide(playerid, PhoneSpotify[playerid]); PlayerTextDrawHide(playerid, PhoneUber[playerid]); PlayerTextDrawHide(playerid, PhoneWhats[playerid]);
-        PlayerTextDrawHide(playerid, PhoneCall[playerid]); PlayerTextDrawHide(playerid, PhoneClose[playerid]); return 1;
+        PlayerTextDrawHide(playerid, PhoneCall[playerid]); PlayerTextDrawHide(playerid, PhoneClose[playerid]); SelectTextDraw(playerid, COLOR_RED); return 1;
     }
     return 0;
 }
@@ -1010,7 +1013,7 @@ stock ShowInventory(playerid)
 {
     new Float:health, Float:armour, info[160];
     GetPlayerHealth(playerid, health); GetPlayerArmour(playerid, armour);
-    format(info, sizeof(info), "NASCIMENTO~n~VIDA: %d  COLETE: %d~n~SKIN: %d~n~EQUIPAMENTOS", floatround(health), floatround(armour), GetPlayerSkin(playerid));
+    format(info, sizeof(info), "NASCIMENTO~n~VIDA: %d  COLETE: %d~n~SKIN: %d~n~DINHEIRO: $%d~n~EQUIPAMENTOS", floatround(health), floatround(armour), GetPlayerSkin(playerid), GetPlayerMoney(playerid));
     PlayerTextDrawSetString(playerid, InvPlayerInfo[playerid], info);
     PlayerTextDrawSetString(playerid, InvSlots[playerid][0], HasPhone[playerid] ? "CELULAR" : "VAZIO");
     PlayerTextDrawSetString(playerid, InvSlots[playerid][1], HasMP3[playerid] ? "MP3 PLAYER" : "VAZIO");
@@ -1025,12 +1028,12 @@ stock ShowInventory(playerid)
 }
 stock HideInventory(playerid)
 {
-    CancelSelectTextDraw(playerid);
     PlayerTextDrawHide(playerid, InvBG[playerid]); PlayerTextDrawHide(playerid, InvHeader[playerid]);
     PlayerTextDrawHide(playerid, InvPlayerInfo[playerid]); PlayerTextDrawHide(playerid, InvCapacity[playerid]);
     PlayerTextDrawHide(playerid, InvTrade[playerid]); PlayerTextDrawHide(playerid, InvTabs[playerid]); PlayerTextDrawHide(playerid, InvClose[playerid]);
     for (new slot = 0; slot < 15; slot++) PlayerTextDrawHide(playerid, InvSlots[playerid][slot]);
     InventoryVisible[playerid] = false;
+    SelectTextDraw(playerid, COLOR_RED);
     return 1;
 }
 stock DestroyInventoryInterface(playerid)
@@ -1040,5 +1043,33 @@ stock DestroyInventoryInterface(playerid)
     PlayerTextDrawDestroy(playerid, InvCapacity[playerid]); PlayerTextDrawDestroy(playerid, InvTrade[playerid]);
     PlayerTextDrawDestroy(playerid, InvTabs[playerid]); PlayerTextDrawDestroy(playerid, InvClose[playerid]);
     for (new slot = 0; slot < 15; slot++) PlayerTextDrawDestroy(playerid, InvSlots[playerid][slot]);
+    return 1;
+}
+
+
+stock SavePlayerMoney(playerid)
+{
+    new name[MAX_PLAYER_NAME + 1], path[80], value[24], File:fp;
+    GetPlayerName(playerid, name, sizeof(name));
+    format(path, sizeof(path), "BLUE_MONEY_%s.txt", name);
+    fp = fopen(path, io_write);
+    if (!fp) return 0;
+    format(value, sizeof(value), "%d", GetPlayerMoney(playerid));
+    fwrite(fp, value);
+    fclose(fp);
+    return 1;
+}
+stock LoadPlayerMoney(playerid)
+{
+    new name[MAX_PLAYER_NAME + 1], path[80], value[24], File:fp, cash;
+    GetPlayerName(playerid, name, sizeof(name));
+    format(path, sizeof(path), "BLUE_MONEY_%s.txt", name);
+    if (!fexist(path)) { ResetPlayerMoney(playerid); GivePlayerMoney(playerid, 5000); SavePlayerMoney(playerid); return 1; }
+    fp = fopen(path, io_read);
+    if (!fp) return 0;
+    value[0] = EOS; fread(fp, value, sizeof(value)); fclose(fp); StripLineEnd(value);
+    cash = strval(value);
+    if (cash < 0) cash = 0;
+    ResetPlayerMoney(playerid); GivePlayerMoney(playerid, cash);
     return 1;
 }
