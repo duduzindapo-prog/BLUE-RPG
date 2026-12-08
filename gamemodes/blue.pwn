@@ -209,6 +209,7 @@ public OnPlayerSpawn(playerid)
             ShowPlayerDialog(playerid, DIALOG_SPAWNCHOICE, DIALOG_STYLE_MSGBOX, "BLUE RPG - Escolha seu local", "Esta conta ainda nao tem um local anterior salvo. Deseja iniciar na Prefeitura?", "Prefeitura", "Prefeitura");
     }
     else SendClientMessage(playerid, COLOR_GREEN, "Voce chegou a Los Santos. Bem-vindo ao BLUE RPG!");
+    SelectTextDraw(playerid, COLOR_RED);
     return 1;
 }
 
@@ -947,7 +948,7 @@ public OnPlayerClickPlayerTextDraw(playerid, PlayerText:playertextid)
     {
         CancelSelectTextDraw(playerid); PlayerTextDrawHide(playerid, PhoneBG[playerid]); PlayerTextDrawHide(playerid, PhoneTitle[playerid]);
         PlayerTextDrawHide(playerid, PhoneSpotify[playerid]); PlayerTextDrawHide(playerid, PhoneUber[playerid]); PlayerTextDrawHide(playerid, PhoneWhats[playerid]);
-        PlayerTextDrawHide(playerid, PhoneCall[playerid]); PlayerTextDrawHide(playerid, PhoneClose[playerid]); return 1;
+        PlayerTextDrawHide(playerid, PhoneCall[playerid]); PlayerTextDrawHide(playerid, PhoneClose[playerid]); SelectTextDraw(playerid, COLOR_RED); return 1;
     }
     return 0;
 }
@@ -1027,12 +1028,12 @@ stock ShowInventory(playerid)
 }
 stock HideInventory(playerid)
 {
-    CancelSelectTextDraw(playerid);
     PlayerTextDrawHide(playerid, InvBG[playerid]); PlayerTextDrawHide(playerid, InvHeader[playerid]);
     PlayerTextDrawHide(playerid, InvPlayerInfo[playerid]); PlayerTextDrawHide(playerid, InvCapacity[playerid]);
     PlayerTextDrawHide(playerid, InvTrade[playerid]); PlayerTextDrawHide(playerid, InvTabs[playerid]); PlayerTextDrawHide(playerid, InvClose[playerid]);
     for (new slot = 0; slot < 15; slot++) PlayerTextDrawHide(playerid, InvSlots[playerid][slot]);
     InventoryVisible[playerid] = false;
+    SelectTextDraw(playerid, COLOR_RED);
     return 1;
 }
 stock DestroyInventoryInterface(playerid)
